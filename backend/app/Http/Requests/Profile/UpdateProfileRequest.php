@@ -7,8 +7,9 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 /**
- * PUT and PATCH /api/profile. Both are partial: only sent fields change.
- * Send null (or [] for lists) to clear a field.
+ * PATCH /api/profile: partial, only sent fields change.
+ * PUT /api/profile: full replacement, omitted fields are cleared.
+ * null clears any field; for skills and links null and [] both mean "none".
  */
 class UpdateProfileRequest extends FormRequest
 {
@@ -18,6 +19,16 @@ class UpdateProfileRequest extends FormRequest
 
     /** 10,000.00 in minor units. */
     public const MAX_HOURLY_PRICE_CENTS = 1_000_000;
+
+    /** Every editable field with its "empty" value, used by PUT for omitted fields. */
+    public const EMPTY_PROFILE = [
+        'bio' => null,
+        'experience_level' => null,
+        'avatar_url' => null,
+        'skills' => [],
+        'links' => [],
+        'hourly_price_cents' => null,
+    ];
 
     protected function prepareForValidation(): void
     {
@@ -39,18 +50,20 @@ class UpdateProfileRequest extends FormRequest
         return [
             'bio' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'experience_level' => ['sometimes', 'nullable', Rule::enum(ExperienceLevel::class)],
-            'avatar_url' => ['sometimes', 'nullable', 'string', 'max:2048', 'url:http,https'],
+            // https only: the avatar is loaded by other users' browsers.
+            'avatar_url' => ['sometimes', 'nullable', 'string', 'max:2048', 'url:https'],
 
-            'skills' => ['sometimes', 'array', 'max:'.self::MAX_SKILLS],
+            'skills' => ['sometimes', 'nullable', 'list', 'max:'.self::MAX_SKILLS],
             'skills.*' => ['required', 'string', 'min:1', 'max:50', 'distinct'],
 
-            'links' => ['sometimes', 'nullable', 'array', 'max:'.self::MAX_LINKS],
+            'links' => ['sometimes', 'nullable', 'list', 'max:'.self::MAX_LINKS],
             'links.*' => ['array:label,url'],
             'links.*.label' => ['required', 'string', 'max:50'],
             'links.*.url' => ['required', 'string', 'max:255', 'url:http,https'],
 
             'hourly_price_cents' => $isMentor
-                ? ['sometimes', 'nullable', 'integer', 'min:0', 'max:'.self::MAX_HOURLY_PRICE_CENTS]
+                // integer:strict: real JSON integers only (no true, "4500" or 45.0).
+                ? ['sometimes', 'nullable', 'integer:strict', 'min:0', 'max:'.self::MAX_HOURLY_PRICE_CENTS]
                 : ['prohibited'],
         ];
     }
@@ -62,6 +75,34 @@ class UpdateProfileRequest extends FormRequest
     {
         return [
             'hourly_price_cents.prohibited' => 'Only mentors have an hourly price.',
+            'skills.list' => 'The skills must be a JSON array (a list), not an object.',
+            'links.list' => 'The links must be a JSON array (a list), not an object.',
         ];
+    }
+
+    /**
+     * Validated fields to write. For PUT, every omitted field is cleared.
+     *
+     * @return array<string, mixed>
+     */
+    public function profileData(): array
+    {
+        $data = $this->validated();
+
+        if ($this->isMethod('PUT')) {
+            $data = array_merge(self::EMPTY_PROFILE, $data);
+        }
+
+        foreach (['skills', 'links'] as $list) {
+            if (array_key_exists($list, $data) && $data[$list] === null) {
+                $data[$list] = [];
+            }
+        }
+
+        if (! $this->user()->isMentor()) {
+            unset($data['hourly_price_cents']);
+        }
+
+        return $data;
     }
 }

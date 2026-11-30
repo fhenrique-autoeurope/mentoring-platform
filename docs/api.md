@@ -145,9 +145,11 @@ Your own profile, plus `missing_fields`: the empty fields, so the UI can show wh
 
 Possible values: `bio`, `skills`, `experience_level`, `links`, `avatar_url`, and `hourly_price_cents` (mentors only).
 
-### `PUT /api/profile` or `PATCH /api/profile` (signed in)
+### `PATCH /api/profile` and `PUT /api/profile` (signed in)
 
-Both are **partial**: only the fields you send change. Send `null` to clear a field, or `[]` to clear a list.
+- `PATCH` is **partial**: only the fields you send change.
+- `PUT` is a **full replacement**: fields you leave out are cleared.
+- `null` clears any field. For `skills` and `links`, `null` and `[]` both mean "none".
 
 ```json
 {
@@ -163,11 +165,11 @@ Both are **partial**: only the fields you send change. Send `null` to clear a fi
 | Field | Rules |
 | --- | --- |
 | `bio` | string, max 2000, nullable |
-| `skills` | array, max 20 items; each 1–50 chars, no duplicates (case-insensitive). Replaces the whole list |
+| `skills` | JSON **array** (a list, not an object), max 20 items; each 1–50 chars, no duplicates (case-insensitive). Replaces the whole list. Nullable |
 | `experience_level` | `junior` \| `mid` \| `senior` \| `lead`, nullable |
-| `links` | array, max 5, of `{label (max 50), url (http/https, max 255)}`, no other keys; nullable |
-| `avatar_url` | http/https URL, max 2048, nullable. No file upload in v1 |
-| `hourly_price_cents` | **mentors only**: integer 0–1,000,000, nullable. Sent by a mentee → `422` |
+| `links` | JSON **array** (a list, not an object), max 5, of `{label (max 50), url (http/https, max 255)}`, no other keys. Nullable |
+| `avatar_url` | **https** URL only, max 2048, nullable. No file upload in v1 |
+| `hourly_price_cents` | **mentors only**: a JSON integer 0–1,000,000 (not `true`, `"4500"` or `4500.0`), nullable. A non-null value from a mentee → `422`; `null` is ignored |
 
 → `200 {"data": Profile + missing_fields}`. Errors: `401`, `422`.
 
@@ -176,5 +178,6 @@ Both are **partial**: only the fields you send change. Send `null` to clear a fi
 Public profile (no `missing_fields`, no email).
 
 - Mentor profiles: visible to everyone, also signed-out visitors.
-- Mentee profiles: signed-in users only; signed-out → `401`.
-- Unknown id → `404`.
+- Mentee profiles: signed-in users only. Signed-out visitors get `404 {"message": "Profile not found."}`, exactly like an unknown id, so ids cannot be probed.
+- Read-only: never creates data.
+- Rate limit: 60 requests per IP per minute → `429`.

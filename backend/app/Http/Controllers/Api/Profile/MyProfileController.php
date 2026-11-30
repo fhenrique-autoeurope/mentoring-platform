@@ -22,7 +22,7 @@ class MyProfileController extends Controller
     public function update(UpdateProfileRequest $request): ProfileResource
     {
         $profile = $request->user()->profileOrCreate();
-        $data = $request->validated();
+        $data = $request->profileData();
 
         DB::transaction(function () use ($profile, $data) {
             $profile->fill(Arr::except($data, ['skills']));

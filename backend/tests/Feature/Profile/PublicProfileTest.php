@@ -3,6 +3,7 @@
 namespace Tests\Feature\Profile;
 
 use App\Models\User;
+use App\Providers\AppServiceProvider;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -35,11 +36,36 @@ class PublicProfileTest extends TestCase
         $this->assertArrayNotHasKey('missing_fields', $response->json('data'));
     }
 
-    public function test_guest_cannot_view_a_mentee_profile(): void
+    public function test_guest_gets_the_same_404_for_a_mentee_as_for_an_unknown_id(): void
     {
+        config(['app.debug' => false]); // as in production: no stack trace in error bodies
         $mentee = User::factory()->mentee()->create();
 
-        $this->getJson("/api/users/{$mentee->id}/profile")->assertUnauthorized();
+        $forMentee = $this->getJson("/api/users/{$mentee->id}/profile")->assertNotFound();
+        $forUnknown = $this->getJson('/api/users/999/profile')->assertNotFound();
+
+        $this->assertSame(['message' => 'Profile not found.'], $forMentee->json());
+        $this->assertSame($forUnknown->json(), $forMentee->json());
+    }
+
+    public function test_public_view_never_creates_a_profile(): void
+    {
+        $mentor = User::factory()->mentor()->create();
+        $mentor->profile->delete();
+
+        $this->getJson("/api/users/{$mentor->id}/profile")->assertNotFound();
+        $this->assertDatabaseCount('profiles', 0);
+    }
+
+    public function test_public_profile_is_rate_limited_per_ip(): void
+    {
+        $mentor = $this->mentor();
+
+        for ($i = 0; $i < AppServiceProvider::PUBLIC_PER_IP_PER_MINUTE; $i++) {
+            $this->getJson("/api/users/{$mentor->id}/profile")->assertOk();
+        }
+
+        $this->getJson("/api/users/{$mentor->id}/profile")->assertStatus(429)->assertHeader('Retry-After');
     }
 
     public function test_signed_in_user_can_view_a_mentee_profile(): void

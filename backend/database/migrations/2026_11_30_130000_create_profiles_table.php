@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -30,6 +31,14 @@ return new class extends Migration
             $table->unique(['profile_id', 'name']);
             $table->index('name');
         });
+
+        // Backfill: every existing account gets an (empty) profile. New accounts
+        // get one at registration (User::booted).
+        DB::statement(
+            'INSERT INTO profiles (user_id, created_at, updated_at) '
+            .'SELECT id, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP FROM users '
+            .'WHERE id NOT IN (SELECT user_id FROM profiles)'
+        );
     }
 
     public function down(): void

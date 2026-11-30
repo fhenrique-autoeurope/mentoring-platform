@@ -69,11 +69,13 @@ class User extends Authenticatable
     }
 
     /**
-     * The user's profile, created if missing (e.g. accounts created before profiles existed).
+     * The user's own profile, created if missing. Only for the owner's endpoints;
+     * public endpoints are read-only (the migration backfills every account).
      */
     public function profileOrCreate(): Profile
     {
-        $profile = $this->profile ?? $this->profile()->create();
+        // createOrFirst: if a concurrent request created it first, use that row.
+        $profile = $this->profile ?? $this->profile()->createOrFirst();
         $profile->setRelation('user', $this);
 
         return $profile;

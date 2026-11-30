@@ -10,15 +10,23 @@ use Illuminate\Http\Request;
 /**
  * Anyone's public profile. Mentor profiles are public (also to guests, for
  * discovery); mentee profiles are only visible to signed-in users.
+ * Rate limited per IP (throttle:public).
  */
 class PublicProfileController extends Controller
 {
-    public function show(Request $request, User $user): ProfileResource
+    public function show(Request $request, int $id): ProfileResource
     {
-        if ($user->isMentee() && auth('sanctum')->guest()) {
-            abort(response()->json(['message' => 'Unauthenticated.'], 401));
-        }
+        $user = User::query()->with('profile')->find($id);
 
-        return ProfileResource::make($user->profileOrCreate());
+        // Unknown ids, mentees (for guests) and accounts without a profile all get
+        // the same 404, so guests cannot probe ids for mentee accounts.
+        // Read-only: never create rows on a public request.
+        $profile = $user?->profile;
+        if ($profile === null || ($user->isMentee() && auth('sanctum')->guest())) {
+            abort(404, 'Profile not found.');
+        }
+        $profile->setRelation('user', $user);
+
+        return ProfileResource::make($profile);
     }
 }

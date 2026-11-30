@@ -86,6 +86,72 @@ class MyProfileTest extends TestCase
             ->assertJsonPath('data.missing_fields', ['avatar_url']);
     }
 
+    public function test_price_sent_as_a_json_float_is_rejected(): void
+    {
+        $mentor = User::factory()->mentor()->create();
+
+        // Raw body: PHP would encode 4500.0 as 4500.
+        $this->actingAs($mentor)
+            ->call('PATCH', '/api/profile', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'], '{"hourly_price_cents": 4500.0}')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('hourly_price_cents');
+    }
+
+    public function test_put_replaces_the_whole_profile(): void
+    {
+        $mentor = User::factory()->mentor()->create();
+        $this->actingAs($mentor)->putJson('/api/profile', $this->fullMentorPayload())->assertOk();
+
+        $this->putJson('/api/profile', ['bio' => 'Only a bio now'])
+            ->assertOk()
+            ->assertJsonPath('data.bio', 'Only a bio now')
+            ->assertJsonPath('data.skills', [])
+            ->assertJsonPath('data.links', [])
+            ->assertJsonPath('data.experience_level', null)
+            ->assertJsonPath('data.avatar_url', null)
+            ->assertJsonPath('data.hourly_price_cents', null);
+    }
+
+    public function test_null_clears_lists_like_an_empty_array(): void
+    {
+        $mentor = User::factory()->mentor()->create();
+        $this->actingAs($mentor)->putJson('/api/profile', $this->fullMentorPayload())->assertOk();
+
+        $this->patchJson('/api/profile', ['skills' => null, 'links' => null])
+            ->assertOk()
+            ->assertJsonPath('data.skills', [])
+            ->assertJsonPath('data.links', []);
+    }
+
+    public function test_links_are_always_returned_as_a_list(): void
+    {
+        $mentor = User::factory()->mentor()->create();
+
+        $this->actingAs($mentor)->patchJson('/api/profile', ['links' => [['label' => 'Site', 'url' => 'https://ana.dev']]])->assertOk();
+
+        $this->assertSame('[{"label":"Site","url":"https:\\/\\/ana.dev"}]', json_encode($this->getJson("/api/users/{$mentor->id}/profile")->json('data.links')));
+    }
+
+    public function test_mentee_may_send_a_null_price_but_it_stays_null(): void
+    {
+        $mentee = User::factory()->mentee()->create();
+
+        $this->actingAs($mentee)->putJson('/api/profile', ['bio' => 'Hi', 'hourly_price_cents' => null])
+            ->assertOk()
+            ->assertJsonPath('data.hourly_price_cents', null);
+    }
+
+    public function test_migration_backfills_profiles_for_existing_accounts(): void
+    {
+        $user = User::factory()->mentor()->create();
+        $migration = require database_path('migrations/2026_11_30_130000_create_profiles_table.php');
+
+        $migration->down();
+        $migration->up();
+
+        $this->assertDatabaseHas('profiles', ['user_id' => $user->id]);
+    }
+
     public function test_skills_are_replaced_and_can_be_cleared(): void
     {
         $user = User::factory()->mentee()->create();
@@ -119,6 +185,12 @@ class MyProfileTest extends TestCase
             'bio too long' => [['bio' => str_repeat('a', 2001)], 'bio'],
             'unknown level' => [['experience_level' => 'guru'], 'experience_level'],
             'avatar not a url' => [['avatar_url' => 'not a url'], 'avatar_url'],
+            'avatar http' => [['avatar_url' => 'http://example.com/a.png'], 'avatar_url'],
+            'skills as object' => [['skills' => ['a' => 'php']], 'skills'],
+            'links as object' => [['links' => ['x' => ['label' => 'x', 'url' => 'https://x.dev']]], 'links'],
+            'links empty object' => [['links' => ['x' => []]], 'links'],
+            'price true' => [['hourly_price_cents' => true], 'hourly_price_cents'],
+            'price numeric string' => [['hourly_price_cents' => '4500'], 'hourly_price_cents'],
             'avatar javascript url' => [['avatar_url' => 'javascript:alert(1)'], 'avatar_url'],
             'skills not array' => [['skills' => 'php'], 'skills'],
             'too many skills' => [['skills' => array_map(fn ($i) => "skill{$i}", range(1, 21))], 'skills'],

@@ -23,4 +23,5 @@ Route::middleware('auth:sanctum')->group(function () {
 });
 
 // Public profiles: mentors visible to everyone, mentees to signed-in users (card 03)
-Route::get('/users/{user}/profile', [PublicProfileController::class, 'show'])->whereNumber('user');
+Route::get('/users/{id}/profile', [PublicProfileController::class, 'show'])
+    ->whereNumber('id')->middleware('throttle:public');
