@@ -6,7 +6,7 @@ import ErrorSummary from '../components/ErrorSummary.vue'
 import TimeZoneSelect from '../components/TimeZoneSelect.vue'
 import { useAuthStore } from '../stores/auth'
 import { useFormErrors } from '../composables/useFormErrors'
-import { validateRegistration, PASSWORD_MIN_LENGTH } from '../utils/validation'
+import { validateRegistration, PASSWORD_MIN_LENGTH, PASSWORD_MAX_BYTES } from '../utils/validation'
 import { browserTimeZone, isValidTimeZone, timeZoneLabel } from '../utils/datetime'
 
 const FIELDS = ['role', 'name', 'email', 'password', 'password_confirmation', 'timezone']
@@ -132,7 +132,7 @@ async function createAccount() {
       <FormField
         id="password"
         label="Password"
-        :hint="`At least ${PASSWORD_MIN_LENGTH} characters.`"
+        :hint="`${PASSWORD_MIN_LENGTH} to ${PASSWORD_MAX_BYTES} characters.`"
         :error="form.errors.password"
         required
         v-slot="{ attrs }"

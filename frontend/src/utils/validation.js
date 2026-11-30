@@ -2,9 +2,15 @@
 // submitting. The API stays the source of truth: its 422 errors are shown too.
 
 export const PASSWORD_MIN_LENGTH = 8
+/** bcrypt uses only the first 72 bytes; the API rejects longer passwords. */
+export const PASSWORD_MAX_BYTES = 72
 export const ROLES = ['mentor', 'mentee']
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+export function byteLength(text) {
+  return new TextEncoder().encode(String(text ?? '')).length
+}
 
 export function isEmail(value) {
   return EMAIL.test(String(value ?? '').trim())
@@ -30,6 +36,8 @@ export function validateRegistration(values, { isValidTimeZone = () => true } = 
   if (!values.password) errors.password = 'Choose a password.'
   else if (values.password.length < PASSWORD_MIN_LENGTH)
     errors.password = `Password must be at least ${PASSWORD_MIN_LENGTH} characters.`
+  else if (byteLength(values.password) > PASSWORD_MAX_BYTES)
+    errors.password = `Password is too long. Use at most ${PASSWORD_MAX_BYTES} characters (fewer with accented letters or emoji).`
 
   if (!values.password_confirmation) errors.password_confirmation = 'Repeat your password.'
   else if (values.password && values.password_confirmation !== values.password)

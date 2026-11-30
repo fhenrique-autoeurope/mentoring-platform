@@ -131,6 +131,23 @@ describe('login and register screens', () => {
     expect(wrapper.text()).toContain('Publish your availability')
   })
 
+  it('register sends a legacy browser zone (Asia/Calcutta) unchanged', async () => {
+    ;({ wrapper } = await mountAt('/register'))
+    await wrapper.get('input[value="mentee"]').setValue(true)
+    await wrapper.get('#name').setValue('Ravi')
+    await wrapper.get('#email').setValue('ravi@example.com')
+    await wrapper.get('#password').setValue('password1')
+    await wrapper.get('#password_confirmation').setValue('password1')
+    await wrapper.get('#timezone').setValue('Asia/Calcutta')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    fetchMock.mockImplementation(async () => json(201, { data: { ...user('mentee'), timezone: 'Asia/Calcutta' } }))
+    await wrapper.findAll('button').find((b) => b.text() === 'Create mentee account').trigger('click')
+    await flushPromises()
+    const [, init] = fetchMock.mock.calls.find(([u]) => u === '/api/register')
+    expect(JSON.parse(init.body).timezone).toBe('Asia/Calcutta')
+  })
+
   it('register returns to the form with server field errors', async () => {
     ;({ wrapper } = await mountAt('/register'))
     await wrapper.get('input[value="mentee"]').setValue(true)

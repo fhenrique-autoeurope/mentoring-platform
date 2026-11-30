@@ -43,6 +43,20 @@ describe('validation', () => {
     expect(errors.password_confirmation).toMatch(/do not match/)
   })
 
+  it('limits passwords to 72 bytes, like the API (bcrypt)', () => {
+    const ok = 'a'.repeat(72)
+    expect(validateRegistration({ ...valid, password: ok, password_confirmation: ok }).password).toBeUndefined()
+    const long = 'a'.repeat(73)
+    expect(validateRegistration({ ...valid, password: long, password_confirmation: long }).password).toMatch(/too long/)
+    // 37 two-byte characters = 74 bytes, although only 37 characters.
+    const accented = 'é'.repeat(37)
+    expect(validateRegistration({ ...valid, password: accented, password_confirmation: accented }).password).toMatch(/too long/)
+  })
+
+  it('accepts legacy IANA zone names that browsers report', () => {
+    expect(validateRegistration({ ...valid, timezone: 'Asia/Calcutta' }, { isValidTimeZone })).toEqual({})
+  })
+
   it('treats a whitespace-only name as missing', () => {
     expect(validateRegistration({ ...valid, name: '   ' }).name).toBe('Enter your name.')
   })
