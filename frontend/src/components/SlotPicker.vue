@@ -4,10 +4,9 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { listMentorSlots } from '../api/mentors'
 import { useAsync } from '../composables/useAsync'
 import { useAuthStore } from '../stores/auth'
-import { checkSelection, sessionPriceCents } from '../utils/booking'
+import { bookingPrice, checkSelection } from '../utils/booking'
 import { formatMinutes } from '../config/slotRules'
 import { timeZoneLabel } from '../utils/datetime'
-import { formatPrice } from '../utils/money'
 import EmptyState from './EmptyState.vue'
 import ErrorState from './ErrorState.vue'
 import LoadingState from './LoadingState.vue'
@@ -48,15 +47,17 @@ watch(() => props.profile.user_id, () => run(), { immediate: true })
 const isOwner = computed(() => auth.user?.id === props.profile.user_id)
 const canBook = computed(() => auth.isMentee)
 const hasMore = computed(() => meta.value != null && meta.value.current_page < meta.value.last_page)
-const unavailableNotice = computed(() => route.query.unavailable === '1')
+// Show the "no longer available" notice once, then take the flag out of the
+// URL so a reload does not repeat it.
+const unavailableNotice = ref(route.query.unavailable === '1')
+if (unavailableNotice.value) {
+  const { unavailable, ...rest } = route.query
+  router.replace({ name: route.name, params: route.params, query: rest, hash: route.hash })
+}
 
 const check = computed(() => checkSelection(slots.value.filter((slot) => selected.value.includes(slot.id))))
 const hourly = computed(() => props.profile.hourly_price_cents)
-const priceText = computed(() => {
-  if (hourly.value === null || hourly.value === undefined) return ''
-  const cents = sessionPriceCents(hourly.value, check.value.totalMinutes)
-  return cents === 0 ? 'Free' : formatPrice(cents, props.profile.currency)
-})
+const priceText = computed(() => bookingPrice(hourly.value, props.profile.currency, check.value.slots).text)
 
 async function loadMore() {
   loadingMore.value = true

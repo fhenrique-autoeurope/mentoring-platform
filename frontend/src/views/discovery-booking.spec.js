@@ -64,6 +64,7 @@ const button = (wrapper, text) => wrapper.findAll('button').find((b) => b.text()
 
 let wrapper
 beforeEach(() => {
+  sessionStorage.clear()
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
 })
 afterEach(() => {
@@ -388,9 +389,10 @@ describe('booking review and confirmation', () => {
     await until(wrapper, '#review-title')
     await button(wrapper, 'Confirm booking').trigger('click')
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('profile-public'))
-    expect(router.currentRoute.value.query.unavailable).toBe('1')
     await until(wrapper, '.slot-choice')
     expect(wrapper.text()).toContain('That time is no longer available')
+    // The flag is taken out of the URL, so a reload does not show the notice again.
+    expect(router.currentRoute.value.query.unavailable).toBeUndefined()
   })
 
   it('goes back to the choices before confirming when a chosen slot is already gone', async () => {
@@ -398,7 +400,8 @@ describe('booking review and confirmation', () => {
     let router
     ;({ wrapper, router } = await mountAt('/users/4/book?slots=1,99'))
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('profile-public'))
-    expect(router.currentRoute.value.query.unavailable).toBe('1')
+    await until(wrapper, '.alert--warning')
+    expect(wrapper.text()).toContain('That time is no longer available')
   })
 
   it('goes back to the profile when no slot is given, or the profile is not a mentor', async () => {
@@ -444,6 +447,96 @@ describe('booking review and confirmation', () => {
       .map(([, i]) => i.headers['Idempotency-Key'])
     expect(keys).toHaveLength(2)
     expect(keys[0]).toBe(keys[1])
+  })
+
+  const bookedFor = (slot) => [
+    { id: 90, slot_id: slot.id, mentor_id: 4, mentee_id: 9, starts_at: slot.starts_at, ends_at: slot.ends_at, duration_minutes: slot.duration_minutes, price_cents: 4500, currency: 'EUR', status: 'confirmed' },
+  ]
+
+  it('reloads the slots and uses a new key when ?slots= changes under the same component', async () => {
+    const fetchMock = routes({ 'POST /api/bookings': () => json(201, { data: bookedFor(s2) }) })
+    vi.stubGlobal('fetch', fetchMock)
+    document.cookie = 'XSRF-TOKEN=t'
+    let router
+    ;({ wrapper, router } = await mountAt('/users/4/book?slots=1'))
+    await until(wrapper, '#review-title')
+    expect(wrapper.findAll('.summary-list-plain time')[0].attributes('datetime')).toBe(s1.starts_at)
+    const firstKey = sessionStorage.getItem('booking-key:4:1')
+    expect(firstKey).toBeTruthy()
+    await router.push('/users/4/book?slots=2')
+    await vi.waitFor(() =>
+      expect(wrapper.findAll('.summary-list-plain time')[0].attributes('datetime')).toBe(s2.starts_at),
+    )
+    await button(wrapper, 'Confirm booking').trigger('click')
+    await until(wrapper, '.alert--success')
+    const post = fetchMock.mock.calls.find(([, i]) => i?.method === 'POST' && String(i.body).includes('slot_ids'))
+    expect(JSON.parse(post[1].body)).toEqual({ slot_ids: [2] })
+    // A different slot set gets its own key, and the key is forgotten once booked.
+    expect(post[1].headers['Idempotency-Key']).not.toBe(firstKey)
+    expect(sessionStorage.getItem('booking-key:4:2')).toBeNull()
+  })
+
+  it('reuses the key when the mentee comes back after a lost response, and forgets it once booked', async () => {
+    let attempt = 0
+    const fetchMock = routes({
+      'POST /api/bookings': () => {
+        if (++attempt === 1) throw new TypeError('network down')
+        return json(201, { data: bookedFor(s1) })
+      },
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    document.cookie = 'XSRF-TOKEN=t'
+    ;({ wrapper } = await mountAt('/users/4/book?slots=1'))
+    await until(wrapper, '#review-title')
+    await button(wrapper, 'Confirm booking').trigger('click')
+    await until(wrapper, '.alert--error')
+    wrapper.unmount()
+    ;({ wrapper } = await mountAt('/users/4/book?slots=1'))
+    await until(wrapper, '#review-title')
+    await button(wrapper, 'Confirm booking').trigger('click')
+    await until(wrapper, '.alert--success')
+    const keys = fetchMock.mock.calls
+      .filter(([, i]) => i?.method === 'POST' && String(i.body).includes('slot_ids'))
+      .map(([, i]) => i.headers['Idempotency-Key'])
+    expect(keys).toHaveLength(2)
+    expect(keys[0]).toBe(keys[1])
+    expect(sessionStorage.getItem('booking-key:4:1')).toBeNull()
+  })
+
+  it('forgets the key after a real 409, so a later attempt starts clean', async () => {
+    vi.stubGlobal('fetch', routes({ 'POST /api/bookings': () => json(409, { message: 'taken' }) }))
+    document.cookie = 'XSRF-TOKEN=t'
+    let router
+    ;({ wrapper, router } = await mountAt('/users/4/book?slots=1'))
+    await until(wrapper, '#review-title')
+    expect(sessionStorage.getItem('booking-key:4:1')).toBeTruthy()
+    await button(wrapper, 'Confirm booking').trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('profile-public'))
+    expect(sessionStorage.getItem('booking-key:4:1')).toBeNull()
+  })
+
+  it('finds a chosen slot even when it is far down a long list (no page cap)', async () => {
+    const far = { ...s1, id: 99 }
+    const fetchMock = routes({
+      'GET /api/mentors/4/slots': (url) => {
+        const page = Number(new URL(url, 'http://x').searchParams.get('page') ?? 1)
+        const data = page === 12 ? [far] : [{ ...s2, id: 1000 + page }]
+        return json(200, { data, meta: { current_page: page, last_page: 12 } })
+      },
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    ;({ wrapper } = await mountAt('/users/4/book?slots=99'))
+    await until(wrapper, '#review-title')
+    const pages = fetchMock.mock.calls.filter(([u]) => String(u).includes('/slots')).length
+    expect(pages).toBe(12)
+  })
+
+  it('shows a 30 minute slot priced pro rata and sums per-slot rounding for several slots', async () => {
+    const half = { ...s1, ends_at: '2026-12-08T13:30:00Z', duration_minutes: 30 }
+    vi.stubGlobal('fetch', routes({ 'GET /api/mentors/4/slots': () => json(200, { data: [half], meta: page1 }) }))
+    ;({ wrapper } = await mountAt('/users/4/book?slots=1'))
+    await until(wrapper, '#review-title')
+    expect(wrapper.get('#review-title').element.closest('section').textContent).toMatch(/€22\.50|22,50\s?€/)
   })
 
   it('shows a free booking as Free and a retryable load error', async () => {
