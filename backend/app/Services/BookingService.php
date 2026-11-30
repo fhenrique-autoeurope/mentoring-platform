@@ -112,6 +112,7 @@ class BookingService
 
             $bookings = new Collection;
             foreach ($slots as $slot) {
+                $minutes = (int) $slot->starts_at->diffInMinutes($slot->ends_at);
                 $bookings->push(Booking::query()->create([
                     'slot_id' => $slot->id,
                     'mentee_id' => $mentee->id,
@@ -119,7 +120,9 @@ class BookingService
                     'starts_at' => $slot->starts_at,
                     'ends_at' => $slot->ends_at,
                     'price_cents' => $price,
-                    'currency' => $rules['currency'],
+                    'hourly_price_cents' => $price,
+                    'total_price_cents' => self::totalPriceCents($price, $minutes),
+                    'currency' => config('marketplace.currency'),
                     'idempotency_key' => $idempotencyKey,
                     'payload_hash' => $fingerprint,
                 ]));
@@ -127,6 +130,15 @@ class BookingService
 
             return $bookings->load(['slot', 'mentee.profile', 'mentor']);
         });
+    }
+
+    /**
+     * Pro rata price of a session: hourly rate x minutes / 60, in integer cents,
+     * rounded half up (45 min at 3333 cents/h = 2499.75 -> 2500).
+     */
+    public static function totalPriceCents(int $hourlyCents, int $minutes): int
+    {
+        return intdiv($hourlyCents * $minutes + 30, 60);
     }
 
     public function cancel(Booking $booking, User $actor): Booking

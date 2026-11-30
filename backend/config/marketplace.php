@@ -3,9 +3,9 @@
 return [
 
     /*
-    | Currency of all displayed prices (ISO 4217). Prices are stored as integer
-    | minor units (cents). PROVISIONAL: the currency is an open product decision
-    | (Trello card 21); EUR is a placeholder until it is decided.
+    | The single MVP currency (ISO 4217), used by profiles, search and bookings.
+    | Prices are stored as integer minor units (cents). Product-owner decision,
+    | provisional until sign-off on Trello card 21.
     */
     'currency' => env('MARKETPLACE_CURRENCY', 'EUR'),
 
@@ -23,14 +23,12 @@ return [
     /*
     | Booking rules (PROVISIONAL, from the product owner; card 21). A request
     | books whole slots of one mentor, up to `max_contiguous_minutes` in total;
-    | each slot becomes its own booking with a price snapshot in `currency`.
-    | Booking snapshots are BRL as decided by the product owner; the display
-    | currency above stays separate until the product decision is published.
+    | each slot becomes its own booking with a price snapshot (hourly rate and
+    | pro rata total) in the `currency` above.
     */
     'bookings' => [
         'max_contiguous_minutes' => (int) env('BOOKING_MAX_CONTIGUOUS_MINUTES', 3 * 60),
         'cancel_before_hours' => (int) env('BOOKING_CANCEL_BEFORE_HOURS', 24),
-        'currency' => env('BOOKING_CURRENCY', 'BRL'),
     ],
 
 ];

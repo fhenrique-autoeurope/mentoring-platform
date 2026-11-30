@@ -319,7 +319,9 @@ All parameters are read from the **query string**; a request body is ignored.
 
 ## Bookings and sessions (card 06)
 
-Booking rules are **provisional**, from the product owner (card 21): one booking covers one or more **whole** slots of a single mentor. The slots must be adjacent (no gap) and total at most **3 contiguous hours**. Each slot becomes its own booking with a snapshot of the mentor's hourly price at booking time. Free mentors (price `0`) can be booked. No payment is taken. Booking snapshots are in `BRL` per the provisional product decision; profile prices still use the `EUR` placeholder from `config('marketplace.currency')`. These two currencies differ until the product decision (card 21) is published, so clients must show the currency field from each response rather than assuming one currency across the app.
+Booking rules are **provisional**, from the product owner (card 21): one booking covers one or more **whole** slots of a single mentor. The slots must be adjacent (no gap) and total at most **3 contiguous hours**. Each slot becomes its own booking with snapshots of the mentor's hourly rate and the session total at booking time. Free mentors (price `0`) can be booked. No payment is taken.
+
+**Price (provisional, product owner, card 21):** the total is **pro rata**: `total_price_cents = hourly_price_cents × duration_minutes / 60`, computed in integer cents and **rounded half up** (45 min at 33.33/h → 2500, i.e. 25.00). The API returns the hourly rate, the total and `duration_minutes`; clients display `total_price_cents` as sent and must not recompute it. The only currency is `config('marketplace.currency')` (default `EUR`, one value for profiles, search and bookings); each booking stores the currency code it was made in. A single slot can be 12 h long, but one booking is capped at 3 h in total, so slots longer than 3 h cannot be booked yet.
 
 ### Booking object
 
@@ -332,8 +334,10 @@ Booking rules are **provisional**, from the product owner (card 21): one booking
   "starts_at": "2026-12-08T10:00:00Z",
   "ends_at": "2026-12-08T11:00:00Z",
   "duration_minutes": 60,
+  "hourly_price_cents": 4500,
+  "total_price_cents": 4500,
   "price_cents": 4500,
-  "currency": "BRL",
+  "currency": "EUR",
   "status": "confirmed",
   "cancelled_at": null,
   "cancelled_by": null,
@@ -341,7 +345,7 @@ Booking rules are **provisional**, from the product owner (card 21): one booking
 }
 ```
 
-`starts_at` and `ends_at` are snapshots taken at booking time; they do not change if the slot is later moved or removed. `status`: `confirmed` | `cancelled`; `cancelled_at` and `cancelled_by` (user id of the participant who cancelled) are `null` until cancellation. A mentee sees `mentor` (id, name); a mentor sees `mentee` (id, name, bio). No email or contact details are exposed. Times are UTC, ISO 8601 with `Z`.
+`price_cents` is the same value as `hourly_price_cents`, kept only so existing clients keep working; use `total_price_cents` for what the session costs. `starts_at` and `ends_at` are snapshots taken at booking time; they do not change if the slot is later moved or removed. `status`: `confirmed` | `cancelled`; `cancelled_at` and `cancelled_by` (user id of the participant who cancelled) are `null` until cancellation. A mentee sees `mentor` (id, name); a mentor sees `mentee` (id, name, bio). No email or contact details are exposed. Times are UTC, ISO 8601 with `Z`.
 
 ### `POST /api/bookings` (mentee)
 

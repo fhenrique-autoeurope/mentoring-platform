@@ -7,9 +7,11 @@ use App\Enums\SlotStatus;
 use App\Models\AvailabilitySlot;
 use App\Models\Booking;
 use App\Models\User;
+use App\Services\BookingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class BookingTest extends TestCase
@@ -64,7 +66,9 @@ class BookingTest extends TestCase
             ->assertJsonPath('data.0.ends_at', '2026-12-08T11:00:00Z')
             ->assertJsonPath('data.0.duration_minutes', 60)
             ->assertJsonPath('data.0.price_cents', 4500)
-            ->assertJsonPath('data.0.currency', 'BRL')
+            ->assertJsonPath('data.0.hourly_price_cents', 4500)
+            ->assertJsonPath('data.0.total_price_cents', 4500)
+            ->assertJsonPath('data.0.currency', 'EUR')
             ->assertJsonPath('data.0.status', 'confirmed')
             ->assertJsonPath('data.0.cancelled_at', null)
             ->assertJsonPath('data.0.mentor.name', $mentor->name)
@@ -76,11 +80,110 @@ class BookingTest extends TestCase
             'mentee_id' => $mentee->id,
             'mentor_id' => $mentor->id,
             'price_cents' => 4500,
-            'currency' => 'BRL',
+            'hourly_price_cents' => 4500,
+            'total_price_cents' => 4500,
+            'currency' => 'EUR',
             'idempotency_key' => 'book-1',
             'status' => BookingStatus::Confirmed->value,
         ]);
         $this->assertDatabaseMissing('bookings', ['idempotency_key' => 'book-1', 'status' => BookingStatus::Cancelled->value]);
+    }
+
+    /** @return array<string, array{int, int, int}> minutes, hourly cents, expected total cents */
+    public static function proRataCases(): array
+    {
+        return [
+            '15 min' => [15, 4500, 1125],
+            '30 min' => [30, 4500, 2250],
+            '60 min' => [60, 4500, 4500],
+            '90 min' => [90, 4500, 6750],
+            '45 min at 33.33/h rounds half up to 25.00' => [45, 3333, 2500],
+            '20 min at 10.01/h rounds down' => [20, 1001, 334],
+            '15 min at 0.10/h rounds half up' => [15, 10, 3],
+            'free mentor' => [60, 0, 0],
+        ];
+    }
+
+    #[DataProvider('proRataCases')]
+    public function test_total_price_is_pro_rata_in_integer_cents(int $minutes, int $hourly, int $total): void
+    {
+        $mentor = $this->mentor($hourly);
+        $mentee = User::factory()->mentee()->create();
+        $slot = $this->slot($mentor, '2026-12-08 10:00', $minutes);
+
+        $this->book($mentee, [$slot->id])
+            ->assertCreated()
+            ->assertJsonPath('data.0.duration_minutes', $minutes)
+            ->assertJsonPath('data.0.hourly_price_cents', $hourly)
+            ->assertJsonPath('data.0.price_cents', $hourly)
+            ->assertJsonPath('data.0.total_price_cents', $total)
+            ->assertJsonPath('data.0.currency', 'EUR');
+
+        $this->assertDatabaseHas('bookings', ['slot_id' => $slot->id, 'hourly_price_cents' => $hourly, 'total_price_cents' => $total, 'currency' => 'EUR']);
+    }
+
+    public function test_total_price_formula_for_a_12_hour_slot(): void
+    {
+        // A 12 h slot is a valid slot length but exceeds the 3 h booking cap, so it
+        // cannot be booked end to end; the formula itself is still covered here.
+        $this->assertSame(54000, BookingService::totalPriceCents(4500, 720));
+        $this->assertSame(54000, BookingService::totalPriceCents(4500, 12 * 60));
+    }
+
+    public function test_each_slot_of_a_multi_slot_booking_has_its_own_total(): void
+    {
+        $mentor = $this->mentor(3333);
+        $mentee = User::factory()->mentee()->create();
+        $first = $this->slot($mentor, '2026-12-08 10:00', 45);
+        $second = $this->slot($mentor, '2026-12-08 10:45', 45);
+
+        $this->book($mentee, [$first->id, $second->id])
+            ->assertCreated()
+            ->assertJsonPath('data.*.total_price_cents', [2500, 2500]);
+    }
+
+    public function test_snapshots_do_not_change_when_the_mentor_changes_the_price_or_currency_config(): void
+    {
+        $mentor = $this->mentor(4500);
+        $mentee = User::factory()->mentee()->create();
+        $slot = $this->slot($mentor, '2026-12-08 10:00', 30);
+        $this->book($mentee, [$slot->id])->assertCreated();
+
+        $mentor->profile()->update(['hourly_price_cents' => 9000]);
+        config(['marketplace.currency' => 'USD']);
+
+        $this->actingAs($mentee)->getJson('/api/bookings')
+            ->assertOk()
+            ->assertJsonPath('data.0.hourly_price_cents', 4500)
+            ->assertJsonPath('data.0.total_price_cents', 2250)
+            ->assertJsonPath('data.0.currency', 'EUR');
+    }
+
+    public function test_booking_uses_the_single_configured_currency(): void
+    {
+        config(['marketplace.currency' => 'GBP']);
+        $mentor = $this->mentor();
+        $slot = $this->slot($mentor, '2026-12-08 10:00');
+
+        $this->book(User::factory()->mentee()->create(), [$slot->id])
+            ->assertCreated()
+            ->assertJsonPath('data.0.currency', 'GBP');
+    }
+
+    public function test_migration_backfills_existing_bookings(): void
+    {
+        $booking = Booking::factory()->create([
+            'starts_at' => '2026-12-08 10:00:00',
+            'ends_at' => '2026-12-08 10:45:00',
+            'price_cents' => 3333,
+            'hourly_price_cents' => 0,
+            'total_price_cents' => 0,
+            'currency' => 'BRL',
+        ]);
+
+        (require database_path('migrations/2026_12_01_100000_add_prorata_prices_to_bookings_table.php'))->backfill();
+
+        $this->assertDatabaseHas('bookings', ['id' => $booking->id, 'hourly_price_cents' => 3333, 'total_price_cents' => 2500, 'currency' => 'EUR']);
     }
 
     public function test_booking_two_contiguous_slots_creates_one_booking_per_slot(): void

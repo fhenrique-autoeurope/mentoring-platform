@@ -28,6 +28,11 @@ class BookingResource extends JsonResource
             // Both times are snapshots: they survive a change or deletion of the slot.
             'ends_at' => Iso8601::utc($this->ends_at),
             'duration_minutes' => $this->starts_at->diffInMinutes($this->ends_at),
+            // Pro rata total for this session; display it as is, do not recompute.
+            'total_price_cents' => $this->total_price_cents,
+            // Mentor's hourly rate when the booking was made. `price_cents` is the same
+            // value, kept for clients written before the total existed.
+            'hourly_price_cents' => $this->hourly_price_cents,
             'price_cents' => $this->price_cents,
             'currency' => $this->currency,
             'status' => $this->status->value,
