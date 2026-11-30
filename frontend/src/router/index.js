@@ -10,14 +10,32 @@ export const routes = [
   {
     path: '/login',
     name: 'login',
-    component: () => import('../views/PlaceholderView.vue'),
-    meta: { title: 'Log in', guestOnly: true, card: '08' },
+    component: () => import('../views/LoginView.vue'),
+    meta: { title: 'Log in', guestOnly: true },
   },
   {
     path: '/register',
     name: 'register',
+    component: () => import('../views/RegisterView.vue'),
+    meta: { title: 'Sign up', guestOnly: true },
+  },
+  {
+    path: '/welcome',
+    name: 'welcome',
+    component: () => import('../views/WelcomeView.vue'),
+    meta: { title: 'Welcome', requiresAuth: true },
+  },
+  {
+    path: '/agenda',
+    name: 'agenda',
     component: () => import('../views/PlaceholderView.vue'),
-    meta: { title: 'Sign up', guestOnly: true, card: '08' },
+    meta: { title: 'My agenda', requiresAuth: true, roles: ['mentor'], card: '10' },
+  },
+  {
+    path: '/mentors',
+    name: 'mentors',
+    component: () => import('../views/PlaceholderView.vue'),
+    meta: { title: 'Find mentors', card: '11' },
   },
   {
     path: '/profile',

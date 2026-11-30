@@ -16,7 +16,10 @@ const auth = useAuthStore()
     <div v-if="auth.isAuthenticated" class="card stack">
       <h2>Welcome back, {{ auth.user.name }}</h2>
       <p>You are signed in as a {{ auth.role }}.</p>
-      <p><RouterLink class="btn btn--primary" :to="{ name: 'profile-edit' }">Go to my profile</RouterLink></p>
+      <p class="actions">
+        <RouterLink class="btn btn--primary" :to="{ name: 'welcome' }">See my next steps</RouterLink>
+        <RouterLink class="btn" :to="{ name: 'profile-edit' }">Go to my profile</RouterLink>
+      </p>
     </div>
     <div v-else class="actions">
       <RouterLink class="btn btn--primary" :to="{ name: 'register' }">Create an account</RouterLink>
