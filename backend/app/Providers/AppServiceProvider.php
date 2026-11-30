@@ -40,7 +40,8 @@ class AppServiceProvider extends ServiceProvider
             ->response(fn (Request $request, array $headers) => TooManyRequests::response($headers)));
 
         RateLimiter::for('public', fn (Request $request) => Limit::perMinute(self::PUBLIC_PER_IP_PER_MINUTE)
-            ->by('public-ip|'.$request->ip()));
+            ->by('public-ip|'.$request->ip())
+            ->response(fn (Request $request, array $headers) => TooManyRequests::response($headers)));
 
         RateLimiter::for('register', fn (Request $request) => Limit::perHour(self::REGISTER_PER_IP_PER_HOUR)
             ->by('register-ip|'.$request->ip())

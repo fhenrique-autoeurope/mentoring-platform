@@ -65,7 +65,10 @@ class PublicProfileTest extends TestCase
             $this->getJson("/api/users/{$mentor->id}/profile")->assertOk();
         }
 
-        $this->getJson("/api/users/{$mentor->id}/profile")->assertStatus(429)->assertHeader('Retry-After');
+        $this->getJson("/api/users/{$mentor->id}/profile")
+            ->assertStatus(429)
+            ->assertHeader('Retry-After')
+            ->assertJsonPath('message', fn (string $message) => str_starts_with($message, 'Too many attempts. Try again in '));
     }
 
     public function test_signed_in_user_can_view_a_mentee_profile(): void
