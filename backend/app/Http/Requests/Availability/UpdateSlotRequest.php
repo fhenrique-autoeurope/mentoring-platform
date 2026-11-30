@@ -16,8 +16,9 @@ class UpdateSlotRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'starts_at' => ['required_without:ends_at', new IsoDateTimeWithOffset],
-            'ends_at' => ['required_without:starts_at', new IsoDateTimeWithOffset],
+            // A body with only `status` gets just the status error, not "start time required".
+            'starts_at' => ['required_without_all:ends_at,status', new IsoDateTimeWithOffset],
+            'ends_at' => ['required_without_all:starts_at,status', new IsoDateTimeWithOffset],
             'status' => ['prohibited'],
         ];
     }
@@ -27,6 +28,20 @@ class UpdateSlotRequest extends FormRequest
      */
     public function messages(): array
     {
-        return ['status.prohibited' => 'The status changes only through booking.'];
+        return [
+            'status.prohibited' => 'The status changes only through booking.',
+            'starts_at.required_without_all' => 'Send a new start time, end time or both.',
+            'ends_at.required_without_all' => 'Send a new start time, end time or both.',
+        ];
+    }
+
+    /**
+     * Field names as they appear in error messages.
+     *
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return ['starts_at' => 'start time', 'ends_at' => 'end time'];
     }
 }

@@ -103,4 +103,14 @@ class SearchMentorsRequest extends FormRequest
     {
         return (int) $this->input('per_page', 20);
     }
+
+    /**
+     * Field names as they appear in error messages.
+     *
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return ['from' => 'window start', 'to' => 'window end', 'min_price_cents' => 'minimum price', 'max_price_cents' => 'maximum price'];
+    }
 }

@@ -28,4 +28,14 @@ class StoreSlotRequest extends FormRequest
     {
         return CarbonImmutable::parse($this->validated('ends_at'))->utc();
     }
+
+    /**
+     * Field names as they appear in error messages.
+     *
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return ['starts_at' => 'start time', 'ends_at' => 'end time'];
+    }
 }

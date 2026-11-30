@@ -216,6 +216,31 @@ class MySlotsTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors('status');
     }
 
+    public function test_error_messages_use_readable_field_names(): void
+    {
+        $this->create('2026-12-08T10:00:00', '2026-12-08T11:00:00Z')
+            ->assertJsonPath('errors.starts_at.0', fn (string $m) => str_starts_with($m, 'The start time must be an ISO 8601'));
+    }
+
+    public function test_patch_with_only_status_returns_only_the_status_error(): void
+    {
+        $slot = AvailabilitySlot::factory()->for($this->mentor, 'mentor')->at('2026-12-08 10:00')->create();
+
+        $response = $this->actingAs($this->mentor)->patchJson("/api/me/slots/{$slot->id}", ['status' => 'booked'])
+            ->assertUnprocessable();
+
+        $this->assertSame(['status'], array_keys($response->json('errors')));
+        $this->assertSame('The status changes only through booking.', $response->json('errors.status.0'));
+    }
+
+    public function test_patch_without_times_explains_what_to_send(): void
+    {
+        $slot = AvailabilitySlot::factory()->for($this->mentor, 'mentor')->at('2026-12-08 10:00')->create();
+
+        $this->actingAs($this->mentor)->patchJson("/api/me/slots/{$slot->id}", [])
+            ->assertJsonPath('errors.starts_at.0', 'Send a new start time, end time or both.');
+    }
+
     public function test_deletes_a_slot(): void
     {
         $slot = AvailabilitySlot::factory()->for($this->mentor, 'mentor')->at('2026-12-08 10:00')->create();
