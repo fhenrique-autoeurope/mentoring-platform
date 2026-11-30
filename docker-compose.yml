@@ -1,0 +1,53 @@
+# Local DEVELOPMENT setup only (debug mode, dev servers). Not for production.
+# Ports are bound to 127.0.0.1 so the debug app is not reachable from the network.
+#
+# On Linux, run with your own UID/GID so bind-mounted files stay yours:
+#   HOST_UID=$(id -u) HOST_GID=$(id -g) docker compose up --build
+
+services:
+  backend:
+    build:
+      context: ./backend
+      args:
+        UID: ${HOST_UID:-1000}
+        GID: ${HOST_GID:-1000}
+    image: mentoring-platform-backend:dev
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      DB_DATABASE: /data/database.sqlite
+    volumes:
+      - ./backend:/var/www/html
+      - backend_vendor:/var/www/html/vendor
+      - sqlite_data:/data
+    healthcheck:
+      # 127.0.0.1, not localhost: localhost resolves to ::1 and artisan serve listens on IPv4 only.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8000/up"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        UID: ${HOST_UID:-1000}
+        GID: ${HOST_GID:-1000}
+    image: mentoring-platform-frontend:dev
+    ports:
+      - "127.0.0.1:5173:5173"
+    environment:
+      VITE_USE_POLLING: "true"
+      VITE_API_PROXY_TARGET: http://backend:8000
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules:/app/node_modules
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  sqlite_data:
+  backend_vendor:
+  frontend_node_modules:
