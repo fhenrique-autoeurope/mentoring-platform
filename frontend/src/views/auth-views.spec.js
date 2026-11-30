@@ -99,6 +99,22 @@ describe('login and register screens', () => {
     wrapper = null
   })
 
+  it('register exposes role errors on a radiogroup and lists each zone once', async () => {
+    ;({ wrapper } = await mountAt('/register'))
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    const group = wrapper.get('#role')
+    expect(group.element.tagName).not.toBe('FIELDSET')
+    expect(group.attributes('role')).toBe('radiogroup')
+    expect(group.attributes('aria-invalid')).toBe('true')
+    expect(group.attributes('aria-describedby')).toBe('role-error')
+    expect(wrapper.get(`#${group.attributes('aria-labelledby')}`).text()).toBe('I want to join as')
+
+    const values = wrapper.findAll('#timezone option').map((o) => o.element.value).filter(Boolean)
+    expect(new Set(values).size).toBe(values.length)
+    expect(values).toContain(Intl.DateTimeFormat().resolvedOptions().timeZone)
+  })
+
   it('register limits the name field to 100 characters', async () => {
     ;({ wrapper } = await mountAt('/register'))
     expect(wrapper.get('#name').attributes('maxlength')).toBe('100')

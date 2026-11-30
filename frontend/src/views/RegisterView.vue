@@ -90,14 +90,18 @@ async function createAccount() {
     <ErrorSummary ref="summary" :items="form.summary.value" :general="form.general.value" />
 
     <form v-if="step === 'form'" class="form" novalidate @submit.prevent="review">
-      <fieldset
+      <!-- radiogroup (not fieldset) so aria-invalid/aria-required are valid ARIA -->
+      <div
         id="role"
         class="field"
+        role="radiogroup"
         tabindex="-1"
+        aria-labelledby="role-label"
+        aria-required="true"
         :aria-invalid="form.errors.role ? 'true' : 'false'"
         :aria-describedby="form.errors.role ? 'role-error' : undefined"
       >
-        <legend>I want to join as</legend>
+        <p id="role-label" class="field__label">I want to join as</p>
         <div class="role-options">
           <label v-for="(info, key) in ROLE_INFO" :key="key" class="role-option" :class="{ 'is-selected': values.role === key }">
             <input
@@ -112,7 +116,7 @@ async function createAccount() {
           </label>
         </div>
         <p v-if="form.errors.role" id="role-error" class="field__error">{{ form.errors.role }}</p>
-      </fieldset>
+      </div>
 
       <FormField id="name" label="Full name" :error="form.errors.name" required v-slot="{ attrs }">
         <input
@@ -265,7 +269,7 @@ async function createAccount() {
   color: var(--muted);
 }
 
-fieldset[aria-invalid='true'] .role-option {
+[role='radiogroup'][aria-invalid='true'] .role-option {
   border-color: var(--danger);
 }
 

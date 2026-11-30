@@ -9,9 +9,10 @@ const model = defineModel({ type: String, default: '' })
 const detected = browserTimeZone()
 const now = new Date()
 
+// Every zone once: the detected one sits in its own group, not again below.
 const options = computed(() => {
-  const zones = listTimeZones()
-  if (model.value && !zones.includes(model.value)) zones.unshift(model.value)
+  const zones = listTimeZones().filter((zone) => zone !== detected)
+  if (model.value && model.value !== detected && !zones.includes(model.value)) zones.unshift(model.value)
   return zones.map((zone) => ({ value: zone, label: timeZoneLabel(zone, now) }))
 })
 </script>

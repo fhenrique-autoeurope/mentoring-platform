@@ -314,7 +314,8 @@ a {
 }
 
 .field > label,
-.field > legend {
+.field > legend,
+.field__label {
   font-weight: 600;
   color: var(--text-h);
 }
@@ -358,7 +359,7 @@ textarea {
   border-color: var(--danger) !important;
 }
 
-fieldset.field[tabindex='-1']:focus {
+.field[tabindex='-1']:focus {
   outline: none;
 }
 
