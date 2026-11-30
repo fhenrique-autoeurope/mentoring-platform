@@ -11,6 +11,7 @@ const { timeZoneLabel } = useDateTime()
 
 const main = ref(null)
 const loggingOut = ref(false)
+const retrying = ref(false)
 const logoutError = ref('')
 
 // After each in-app navigation, move focus to the main region so keyboard and
@@ -27,6 +28,22 @@ watch(
     main.value?.focus({ preventScroll: true })
   },
 )
+
+// Re-check the session after a failed check (offline, 500). When it now
+// succeeds, re-run the route guard: a signed-in user who was sent to the
+// guest-only login page goes on to ?redirect= (or home), and a guest on a
+// protected page goes to login.
+async function retrySession() {
+  retrying.value = true
+  try {
+    await auth.fetchUser()
+    if (!auth.sessionError) {
+      await router.replace({ path: route.path, query: route.query, hash: route.hash, force: true })
+    }
+  } finally {
+    retrying.value = false
+  }
+}
 
 async function logout() {
   loggingOut.value = true
@@ -73,7 +90,7 @@ async function logout() {
   <div v-if="auth.sessionError" class="container">
     <p class="alert alert--warning" role="status">
       We could not check whether you are logged in ({{ auth.sessionError.message }})
-      <button type="button" class="btn btn--link" @click="auth.fetchUser()">Retry</button>
+      <button type="button" class="btn btn--link" :disabled="retrying" @click="retrySession">Retry</button>
     </p>
   </div>
   <div v-if="logoutError" class="container">

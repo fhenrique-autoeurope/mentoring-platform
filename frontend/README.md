@@ -32,6 +32,8 @@ In Docker: `docker compose exec frontend npm test`.
 
 The API stores and returns every instant in UTC (`"2026-12-01T09:00:00Z"`). The UI always shows it in the **active user's time zone**: the IANA zone saved on the user (`user.timezone`), or the browser's zone for guests.
 
+Browsers report some zones by their legacy IANA names (`Asia/Calcutta`, `Europe/Kiev`, `America/Buenos_Aires`). They are valid IANA links: the app sends them unchanged and the API accepts them (`timezone:all_with_bc`).
+
 - Show an instant with `<LocalDateTime :value="slot.starts_at" />`, or a range with `:end="slot.ends_at"`. It renders `<time datetime="…UTC…">` with the local text and zone offset, e.g. `Tue, 1 Dec 2026, 09:00–10:00 (GMT)`.
 - In script code, use `useDateTime()` (`formatDateTime`, `formatRange`, …). Do not call `toLocaleString()` or `new Date(...).getHours()`: they use the browser's zone, not the user's.
 - For `<input type="datetime-local">`, convert with `toInputValue(utc)` and send `fromInputValue(local)` back to the API (handles DST gaps and overlaps).
@@ -44,6 +46,7 @@ const profile = unwrap(await api.get('/api/profile'))
 await api.put('/api/profile', { bio })
 ```
 
+- Requests use `credentials: 'same-origin'`: the Vite proxy (and any production setup that serves the SPA and `/api` from one origin) makes the API same-origin. A deploy with the API on another origin would need `credentials: 'include'` plus CORS and `SANCTUM_STATEFUL_DOMAINS` changes.
 - Mutating requests get the CSRF cookie automatically and retry once on `419`.
 - Errors are `ApiError` with `status`, `message` (safe to show) and `errors` (Laravel validation, read with `error.fieldError('email')`).
 - A `401` on any request while signed in clears the user and opens the login page with `?redirect=` back to the current page.

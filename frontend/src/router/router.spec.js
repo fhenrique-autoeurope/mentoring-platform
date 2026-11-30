@@ -23,6 +23,22 @@ describe('safeRedirect', () => {
     expect(safeRedirect(undefined)).toBeNull()
     expect(safeRedirect(['/a'])).toBeNull()
   })
+
+  it('rejects control characters and backslashes anywhere', () => {
+    // URL parsers strip tab/CR/LF: "/\t/evil.com" would resolve to https://evil.com/
+    for (const value of ['/\t/evil.com', '/\n/evil.com', '/\r/evil.com', '/\u0000/x', '/a\u007Fb', '/a\\b', '/x/\\\\evil.com']) {
+      expect(safeRedirect(value), JSON.stringify(value)).toBeNull()
+    }
+  })
+
+  it('only returns values that stay on the app origin when resolved', () => {
+    for (const value of ['/profile', '/users/3?tab=slots#top', '/a/../b', '/%2F%2Fevil.com']) {
+      const result = safeRedirect(value)
+      expect(result, value).not.toBeNull()
+      expect(new URL(result, 'https://app.example').origin).toBe('https://app.example')
+    }
+    expect(safeRedirect('/a/../b')).toBe('/b')
+  })
 })
 
 describe('auth guard', () => {
@@ -47,6 +63,14 @@ describe('auth guard', () => {
     expect(await guard(route({ guestOnly: true }, { query: { redirect: '/profile' } }))).toBe('/profile')
     expect(await guard(route({ guestOnly: true }, { query: { redirect: 'https://evil' } }))).toEqual({
       name: 'home',
+    })
+  })
+
+  it('sends guests to login on role routes even without requiresAuth', async () => {
+    const guard = createAuthGuard(() => fakeAuth())
+    expect(await guard(route({ roles: ['mentor'] }, { fullPath: '/agenda' }))).toEqual({
+      name: 'login',
+      query: { redirect: '/agenda' },
     })
   })
 

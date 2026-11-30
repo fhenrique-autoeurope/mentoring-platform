@@ -47,8 +47,10 @@ export class ApiError extends Error {
 
 function messageFor(status, body) {
   const serverMessage = body && typeof body === 'object' && typeof body.message === 'string' ? body.message : ''
-  // Validation and conflict messages from the API are written for users.
-  if ((status === 422 || status === 409) && serverMessage) return serverMessage
+  // Validation, conflict, permission and throttle messages from the API are
+  // written for users (e.g. "Too many login attempts. Please try again in 59
+  // seconds."). Other statuses get our own wording so internals never leak.
+  if ([403, 409, 422, 429].includes(status) && serverMessage) return serverMessage
   if (FRIENDLY_MESSAGES[status]) return FRIENDLY_MESSAGES[status]
   if (status >= 500) return FRIENDLY_MESSAGES[500]
   return serverMessage || 'The request failed. Please try again.'
