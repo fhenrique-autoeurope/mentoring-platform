@@ -16,9 +16,11 @@ export default defineConfig({
     },
     // Forward backend calls to Laravel so the browser talks to one origin
     // (no CORS, and Sanctum session cookies work for the SPA).
+    // `xfwd` adds X-Forwarded-Host/Proto/For, so Laravel can build links (e.g.
+    // pagination links.next) with the browser's host, not the internal target.
     proxy: {
-      '/api': { target: apiTarget, changeOrigin: true },
-      '/sanctum': { target: apiTarget, changeOrigin: true },
+      '/api': { target: apiTarget, changeOrigin: true, xfwd: true },
+      '/sanctum': { target: apiTarget, changeOrigin: true, xfwd: true },
     },
   },
   test: {

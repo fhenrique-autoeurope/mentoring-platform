@@ -14,6 +14,10 @@ abstract class TestCase extends BaseTestCase
     {
         parent::setUp();
 
+        // Pin the Sanctum stateful domains: the suite must not depend on the
+        // developer's SANCTUM_STATEFUL_DOMAINS in backend/.env.
+        config(['sanctum.stateful' => ['localhost', 'localhost:5173', '127.0.0.1', '127.0.0.1:5173']]);
+
         // Behave like the SPA by default so Sanctum starts a session (cookie auth).
         $this->withHeaders([
             'Accept' => 'application/json',
