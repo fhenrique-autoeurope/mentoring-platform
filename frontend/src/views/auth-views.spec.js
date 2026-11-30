@@ -149,7 +149,12 @@ describe('login and register screens', () => {
     expect(wrapper.text()).toContain('cannot be changed')
     expect(wrapper.text()).toContain('Asia/Tokyo')
 
-    fetchMock.mockImplementation(async () => json(201, { data: user('mentor') }))
+    fetchMock.mockImplementation(async (url) => {
+      // After sign-up the welcome checklist reads the new profile and agenda.
+      if (url === '/api/profile') return json(200, { data: { missing_fields: ['bio', 'hourly_price_cents'] } })
+      if (String(url).startsWith('/api/me/slots')) return json(200, { data: [], meta: { total: 0 } })
+      return json(201, { data: user('mentor') })
+    })
     const confirm = wrapper.findAll('button').find((b) => b.text() === 'Create mentor account')
     await confirm.trigger('click')
     await flushPromises()
@@ -165,7 +170,8 @@ describe('login and register screens', () => {
     })
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('welcome'))
     await flushPromises()
-    expect(wrapper.text()).toContain('Publish your availability')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('First availability'))
+    expect(wrapper.text()).toContain('0 of 3 steps done')
   })
 
   it('register sends a legacy browser zone (Asia/Calcutta) unchanged', async () => {
