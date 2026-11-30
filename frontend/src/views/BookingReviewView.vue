@@ -48,6 +48,10 @@ const hourly = computed(() => profile.value?.hourly_price_cents ?? null)
 const price = computed(() => bookingPrice(selection.value?.slots ?? []))
 const priceCents = computed(() => price.value.cents)
 const priceText = computed(() => price.value.text)
+// A session is only booked with its price on screen. A mentor without a price
+// cannot be booked (the API refuses too); a missing total is a load problem.
+const noMentorPrice = computed(() => hourly.value === null)
+const canConfirm = computed(() => Boolean(priceText.value) && !submitting.value)
 // Prices of what was booked, from the API's total_price_cents only. When a
 // total is missing the price is left out (neutral) rather than guessed.
 const bookedTotal = computed(() => {
@@ -123,7 +127,7 @@ async function load() {
 }
 
 async function confirm() {
-  if (submitting.value || bookings.value || !selection.value?.ok) return
+  if (submitting.value || bookings.value || !selection.value?.ok || !priceText.value) return
   submitting.value = true
   submitError.value = null
   try {
@@ -245,7 +249,14 @@ watch(() => [route.params.id, route.query.slots], load, { immediate: true })
                   ({{ formatPrice(hourly, profile.currency) }} per hour)
                 </span>
               </template>
-              <template v-else>The price is shown after you confirm.</template>
+              <template v-else-if="noMentorPrice">
+                <strong>This mentor has not set a price yet.</strong>
+                <span class="muted"> You cannot book this mentor until a price is set.</span>
+              </template>
+              <template v-else>
+                <strong>We could not load the price for these times.</strong>
+                <span class="muted"> Please reload the page.</span>
+              </template>
               <br />
               <span class="muted">
                 The price is fixed when you confirm and shown again on the confirmation. No payment is taken in the app.
@@ -256,7 +267,7 @@ watch(() => [route.params.id, route.query.slots], load, { immediate: true })
       </section>
 
       <p class="actions">
-        <button type="button" class="btn btn--primary" :disabled="submitting" @click="confirm">
+        <button type="button" class="btn btn--primary" :disabled="!canConfirm" @click="confirm">
           {{ submitting ? 'Booking…' : 'Confirm booking' }}
         </button>
         <RouterLink class="btn" :to="{ name: 'profile-public', params: { id: mentorId } }">Choose other times</RouterLink>

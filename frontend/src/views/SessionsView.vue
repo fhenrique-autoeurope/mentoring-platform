@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { cancelSession, listSessions } from '../api/bookings'
 import EmptyState from '../components/EmptyState.vue'
@@ -25,6 +25,28 @@ const { data: bookings, loading, error, run } = useAsync(async () => {
   const list = await listSessions(auth.role)
   now.value = Date.now()
   return list
+})
+
+// Keep "now" current on a page that stays open: every 30 seconds, and when
+// the tab comes back into view, so a session that passes the cancellation
+// cutoff (or starts) stops offering Cancel without a reload.
+const TICK_MS = 30_000
+let timer = null
+function tick() {
+  now.value = Date.now()
+}
+function onVisible() {
+  if (!document.hidden) tick()
+}
+onMounted(() => {
+  timer = setInterval(tick, TICK_MS)
+  document.addEventListener('visibilitychange', onVisible)
+  window.addEventListener('focus', tick)
+})
+onBeforeUnmount(() => {
+  clearInterval(timer)
+  document.removeEventListener('visibilitychange', onVisible)
+  window.removeEventListener('focus', tick)
 })
 
 const groups = computed(() => splitSessions(bookings.value ?? [], now.value))
@@ -55,6 +77,16 @@ const cancellingId = ref(null)
 const cancelError = ref('')
 const result = ref('')
 const panels = ref({})
+
+// If the cutoff passes while the explanation is open, close it and say why.
+watch(now, () => {
+  const open = (bookings.value ?? []).find((b) => b.id === confirmingId.value)
+  if (open && !cancellationState(open, now.value).allowed) {
+    confirmingId.value = null
+    result.value = ''
+    cancelError.value = `This session now starts in less than ${cutoffText.value}, so it can no longer be cancelled here.`
+  }
+})
 
 async function askCancel(booking) {
   cancelError.value = ''
@@ -95,6 +127,11 @@ async function confirmCancel(booking) {
 
     <p v-if="result" class="alert alert--success" role="status">{{ result }}</p>
     <p v-if="cancelError" class="alert alert--error" role="alert">{{ cancelError }}</p>
+
+    <div v-if="error && bookings" class="alert alert--warning stack" role="alert">
+      <p>We could not refresh your sessions, so the list below may be out of date.</p>
+      <p><button type="button" class="btn" :disabled="loading" @click="run">Try again</button></p>
+    </div>
 
     <LoadingState v-if="loading && !bookings" label="Loading your sessions…" />
     <ErrorState v-else-if="error && !bookings" title="We could not load your sessions" :error="error" @retry="run" />
