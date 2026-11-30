@@ -26,5 +26,12 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     include: ['src/**/*.spec.js'],
+    coverage: {
+      provider: 'v8',
+      include: ['src/**'],
+      exclude: ['src/**/*.spec.js', 'src/main.js'],
+      reporter: ['text-summary', 'lcov'],
+      thresholds: { statements: 80, branches: 80, functions: 80, lines: 80 },
+    },
   },
 })
