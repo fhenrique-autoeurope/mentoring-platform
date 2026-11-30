@@ -647,8 +647,27 @@ describe('booking review and confirmation', () => {
     await router.push('/users/4/book?slots=1')
     await until(wrapper, '#review-title')
     const review = wrapper.get('#review-title').element.closest('section').textContent
-    expect(review).toContain('The price is shown after you confirm.')
+    expect(review).toContain('We could not load the price for these times.')
+    expect(button(wrapper, 'Confirm booking').attributes('disabled')).toBeDefined()
     expect(review).not.toMatch(/45[.,]00/)
+  })
+
+  it('says the mentor has not set a price and does not let the mentee confirm', async () => {
+    const fetchMock = routes({
+      'GET /api/users/4/profile': () => json(200, { data: { ...profile, hourly_price_cents: null } }),
+      'GET /api/mentors/4/slots': () =>
+        json(200, { data: [{ ...s1, total_price_cents: undefined, currency: undefined }], meta: page1 }),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    document.cookie = 'XSRF-TOKEN=t'
+    ;({ wrapper } = await mountAt('/users/4/book?slots=1'))
+    await until(wrapper, '#review-title')
+    const review = wrapper.get('#review-title').element.closest('section').textContent
+    expect(review).toContain('This mentor has not set a price yet.')
+    const confirm = button(wrapper, 'Confirm booking')
+    expect(confirm.attributes('disabled')).toBeDefined()
+    await confirm.trigger('click')
+    expect(fetchMock.mock.calls.some(([, i]) => i?.method === 'POST')).toBe(false)
   })
 
   it('shows a free booking as Free and a retryable load error', async () => {

@@ -189,6 +189,26 @@ describe('my sessions (mentee)', () => {
     expect(wrapper.find('[role="group"]').exists()).toBe(false)
   })
 
+  it('shows an error, and keeps the old list, when the refresh after a cancel fails', async () => {
+    let loads = 0
+    const fetchMock = routes({
+      'GET /api/bookings': () => (++loads === 1 ? list([upcoming]) : loads === 2 ? json(500, { message: 'x' }) : list([upcoming])),
+      'DELETE /api/bookings/10': () => json(204),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    document.cookie = 'XSRF-TOKEN=t'
+    ;({ wrapper } = await mountAt('/sessions'))
+    await until(wrapper, 'ul[aria-label="Upcoming sessions"]')
+    await button(wrapper, 'Cancel session').trigger('click')
+    await until(wrapper, '[role="group"]')
+    await button(wrapper, 'Yes, cancel the session').trigger('click')
+    const warning = await until(wrapper, '.alert--warning[role="alert"]')
+    expect(warning.text()).toContain('could not refresh your sessions')
+    expect(wrapper.find('li.session').exists()).toBe(true)
+    await button(warning, 'Try again').trigger('click')
+    await vi.waitFor(() => expect(wrapper.find('.alert--warning[role="alert"]').exists()).toBe(false))
+  })
+
   it('says "no bookings yet" with a way forward when there are none', async () => {
     vi.stubGlobal('fetch', routes({ 'GET /api/bookings': () => list([]) }))
     ;({ wrapper } = await mountAt('/sessions'))
@@ -251,6 +271,53 @@ describe('my sessions (mentee)', () => {
     const item = await until(wrapper, 'li.session')
     expect(item.text()).toContain('In progress')
     expect(item.find('button').exists()).toBe(false)
+  })
+})
+
+describe('a page left open', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('removes the Cancel button when the cutoff passes, and closes an open explanation', async () => {
+    vi.useRealTimers()
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: new Date(NOW) })
+    // starts 25 h after NOW: cancellable now, not after another 2 hours
+    const edge = { ...upcoming, id: 40, starts_at: '2026-12-02T13:00:00Z', ends_at: '2026-12-02T14:00:00Z' }
+    vi.stubGlobal('fetch', routeFetch({
+      'GET /api/user': () => json(200, { data: mentee }),
+      'GET /api/bookings': () => list([edge]),
+    }))
+    ;({ wrapper } = await mountAt('/sessions'))
+    await until(wrapper, 'li.session')
+    expect(button(wrapper, 'Cancel session')).toBeTruthy()
+    await button(wrapper, 'Cancel session').trigger('click')
+    await until(wrapper, '[role="group"]')
+
+    vi.setSystemTime(new Date('2026-12-01T14:00:00Z')) // 23 h before the start
+    vi.advanceTimersByTime(30_000)
+    await flushPromises()
+    expect(wrapper.find('[role="group"]').exists()).toBe(false)
+    expect(button(wrapper, 'Cancel session')).toBeUndefined()
+    expect(wrapper.text()).toContain('less than 24 hours')
+  })
+
+  it('also refreshes when the tab gets focus again, and stops ticking after unmount', async () => {
+    vi.useRealTimers()
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: new Date(NOW) })
+    const edge = { ...upcoming, id: 41, starts_at: '2026-12-02T13:00:00Z', ends_at: '2026-12-02T14:00:00Z' }
+    vi.stubGlobal('fetch', routeFetch({
+      'GET /api/user': () => json(200, { data: mentee }),
+      'GET /api/bookings': () => list([edge]),
+    }))
+    ;({ wrapper } = await mountAt('/sessions'))
+    await until(wrapper, 'li.session')
+    vi.setSystemTime(new Date('2026-12-01T14:00:00Z'))
+    window.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    expect(button(wrapper, 'Cancel session')).toBeUndefined()
+    const clear = vi.spyOn(globalThis, 'clearInterval')
+    wrapper.unmount()
+    wrapper = null
+    expect(clear).toHaveBeenCalled()
   })
 })
 
