@@ -40,14 +40,14 @@ export const routes = [
   {
     path: '/profile',
     name: 'profile-edit',
-    component: () => import('../views/PlaceholderView.vue'),
-    meta: { title: 'My profile', requiresAuth: true, card: '09' },
+    component: () => import('../views/ProfileEditView.vue'),
+    meta: { title: 'My profile', requiresAuth: true },
   },
   {
     path: '/users/:id(\\d+)',
     name: 'profile-public',
-    component: () => import('../views/PlaceholderView.vue'),
-    meta: { title: 'Profile', card: '09' },
+    component: () => import('../views/PublicProfileView.vue'),
+    meta: { title: 'Profile' },
   },
   {
     path: '/:pathMatch(.*)*',
