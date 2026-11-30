@@ -25,13 +25,14 @@ On **Linux**, run as your own user so files the containers create in `backend/` 
 HOST_UID=$(id -u) HOST_GID=$(id -g) docker compose up --build
 ```
 
-(You can put `HOST_UID=...` and `HOST_GID=...` in a `.env` file next to `docker-compose.yml` instead.) On macOS and Windows the defaults (1000) work.
+(You can put `HOST_UID=...` and `HOST_GID=...` in a `.env` file next to `docker-compose.yml` instead; that file is git-ignored.) On macOS and Windows the defaults (1000) work.
 
 Local URLs:
 
-- Frontend (Vite, hot reload): http://localhost:5173
+- Frontend (Vite, hot reload): http://localhost:5173 (right after start it can return 404 for a second or two while Vite boots; reload the page)
 - Backend (Laravel): http://localhost:8000
 - Backend health check: http://localhost:8000/up
+- API routes (`/api/...`) always answer guests with `401` JSON, whatever the `Accept` header.
 - Through the Vite dev server, `/api/...` and `/sanctum/...` are proxied to the backend. The Vue app can call `fetch('/api/...')` and use Sanctum cookie auth (`/sanctum/csrf-cookie`) on one origin, without CORS setup.
 
 ## What runs where
