@@ -21,4 +21,8 @@ export default defineConfig({
       '/sanctum': { target: apiTarget, changeOrigin: true },
     },
   },
+  test: {
+    environment: 'jsdom',
+    include: ['src/**/*.spec.js'],
+  },
 })

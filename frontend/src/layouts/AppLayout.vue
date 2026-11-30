@@ -1,0 +1,95 @@
+<script setup>
+import { nextTick, ref, watch } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { useAuthStore } from '../stores/auth'
+import { useDateTime } from '../composables/useDateTime'
+
+const auth = useAuthStore()
+const route = useRoute()
+const router = useRouter()
+const { timeZoneLabel } = useDateTime()
+
+const main = ref(null)
+const loggingOut = ref(false)
+const logoutError = ref('')
+
+// After each in-app navigation, move focus to the main region so keyboard and
+// screen-reader users start at the new page content (not on the old link).
+let firstLoad = true
+watch(
+  () => route.fullPath,
+  async () => {
+    if (firstLoad) {
+      firstLoad = false
+      return
+    }
+    await nextTick()
+    main.value?.focus({ preventScroll: true })
+  },
+)
+
+async function logout() {
+  loggingOut.value = true
+  logoutError.value = ''
+  try {
+    await auth.logout()
+    await router.push({ name: 'home' })
+  } catch (error) {
+    logoutError.value = error.message
+  } finally {
+    loggingOut.value = false
+  }
+}
+</script>
+
+<template>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="container site-header__inner">
+      <RouterLink class="brand" :to="{ name: 'home' }">Mentoring</RouterLink>
+      <nav aria-label="Main">
+        <ul class="nav">
+          <template v-if="auth.isAuthenticated">
+            <li><RouterLink :to="{ name: 'profile-edit' }">My profile</RouterLink></li>
+            <li class="nav__user">
+              <span>{{ auth.user.name }}</span>
+              <span class="badge">{{ auth.role }}</span>
+            </li>
+            <li>
+              <button type="button" class="btn btn--link" :disabled="loggingOut" @click="logout">
+                {{ loggingOut ? 'Logging out…' : 'Log out' }}
+              </button>
+            </li>
+          </template>
+          <template v-else>
+            <li><RouterLink :to="{ name: 'login' }">Log in</RouterLink></li>
+            <li><RouterLink class="btn btn--primary" :to="{ name: 'register' }">Sign up</RouterLink></li>
+          </template>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <div v-if="auth.sessionError" class="container">
+    <p class="alert alert--warning" role="status">
+      We could not check whether you are logged in ({{ auth.sessionError.message }})
+      <button type="button" class="btn btn--link" @click="auth.fetchUser()">Retry</button>
+    </p>
+  </div>
+  <div v-if="logoutError" class="container">
+    <p class="alert alert--error" role="alert">{{ logoutError }}</p>
+  </div>
+
+  <main id="main" ref="main" class="container site-main" tabindex="-1">
+    <slot />
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>
+        Times are shown in <strong>{{ timeZoneLabel }}</strong>.
+        <template v-if="!auth.isAuthenticated">(your browser's time zone)</template>
+      </p>
+    </div>
+  </footer>
+</template>
