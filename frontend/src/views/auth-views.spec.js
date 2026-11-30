@@ -1,0 +1,162 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory } from 'vue-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import App from '../App.vue'
+import { createAppRouter } from '../router'
+import { useAuthStore } from '../stores/auth'
+
+function json(status, body) {
+  return new Response(body === undefined ? null : JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  })
+}
+
+const user = (role) => ({ id: 7, name: 'Ana', email: 'ana@example.com', role, timezone: 'Europe/Lisbon' })
+
+async function mountAt(path) {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  const router = createAppRouter(createMemoryHistory())
+  await router.push(path)
+  const wrapper = mount(App, { global: { plugins: [pinia, router] }, attachTo: document.body })
+  await flushPromises()
+  return { wrapper, router, auth: useAuthStore() }
+}
+
+describe('login and register screens', () => {
+  let fetchMock
+  let wrapper
+
+  beforeEach(() => {
+    document.cookie = 'XSRF-TOKEN=t; path=/'
+    fetchMock = vi.fn(async (url) => {
+      if (url === '/api/user') return json(401, { message: 'Unauthenticated.' })
+      throw new Error(`unexpected ${url}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    wrapper?.unmount()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('login shows accessible client errors without calling the API', async () => {
+    ;({ wrapper } = await mountAt('/login'))
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    const summary = wrapper.get('.error-summary')
+    expect(summary.attributes('role')).toBe('alert')
+    expect(summary.text()).toContain('Enter your email address.')
+    const email = wrapper.get('#email')
+    expect(email.attributes('aria-invalid')).toBe('true')
+    expect(email.attributes('aria-describedby')).toBe('email-error')
+    expect(fetchMock.mock.calls.filter(([u]) => u === '/api/login')).toHaveLength(0)
+  })
+
+  it('login shows wrong credentials as one message and clears the password', async () => {
+    ;({ wrapper } = await mountAt('/login'))
+    fetchMock.mockImplementation(async () =>
+      json(422, { message: 'These credentials do not match our records.', errors: { email: ['These credentials do not match our records.'] } }),
+    )
+    await wrapper.get('#email').setValue('ana@example.com')
+    await wrapper.get('#password').setValue('wrongpass')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('.error-summary').text()).toContain('These credentials do not match our records.')
+    expect(wrapper.get('#password').element.value).toBe('')
+  })
+
+  it('login goes to the safe redirect after success', async () => {
+    let router
+    ;({ wrapper, router } = await mountAt('/login?redirect=/welcome'))
+    fetchMock.mockImplementation(async () => json(200, { data: user('mentee') }))
+    await wrapper.get('#email').setValue('ana@example.com')
+    await wrapper.get('#password').setValue('password1')
+    await wrapper.get('form').trigger('submit')
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('welcome'))
+    await flushPromises()
+    expect(wrapper.text()).toContain('Find a mentor')
+  })
+
+  it('login ignores an external redirect', async () => {
+    let router
+    ;({ wrapper, router } = await mountAt('/login?redirect=https://evil.example'))
+    fetchMock.mockImplementation(async () => json(200, { data: user('mentee') }))
+    await wrapper.get('#email').setValue('ana@example.com')
+    await wrapper.get('#password').setValue('password1')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('home')
+  })
+
+  it('register confirms the role before creating the account', async () => {
+    let router
+    ;({ wrapper, router } = await mountAt('/register'))
+    await wrapper.get('input[value="mentor"]').setValue(true)
+    await wrapper.get('#name').setValue('Ana')
+    await wrapper.get('#email').setValue('ana@example.com')
+    await wrapper.get('#password').setValue('password1')
+    await wrapper.get('#password_confirmation').setValue('password1')
+    await wrapper.get('#timezone').setValue('Asia/Tokyo')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    // Nothing sent yet: the user must confirm the role first.
+    expect(fetchMock.mock.calls.filter(([u]) => u === '/api/register')).toHaveLength(0)
+    expect(wrapper.text()).toContain('Confirm your mentor account')
+    expect(wrapper.text()).toContain('cannot be changed')
+    expect(wrapper.text()).toContain('Asia/Tokyo')
+
+    fetchMock.mockImplementation(async () => json(201, { data: user('mentor') }))
+    const confirm = wrapper.findAll('button').find((b) => b.text() === 'Create mentor account')
+    await confirm.trigger('click')
+    await flushPromises()
+
+    const [, init] = fetchMock.mock.calls.find(([u]) => u === '/api/register')
+    expect(JSON.parse(init.body)).toEqual({
+      name: 'Ana',
+      email: 'ana@example.com',
+      password: 'password1',
+      password_confirmation: 'password1',
+      role: 'mentor',
+      timezone: 'Asia/Tokyo',
+    })
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('welcome'))
+    await flushPromises()
+    expect(wrapper.text()).toContain('Publish your availability')
+  })
+
+  it('register returns to the form with server field errors', async () => {
+    ;({ wrapper } = await mountAt('/register'))
+    await wrapper.get('input[value="mentee"]').setValue(true)
+    await wrapper.get('#name').setValue('Ana')
+    await wrapper.get('#email').setValue('taken@example.com')
+    await wrapper.get('#password').setValue('password1')
+    await wrapper.get('#password_confirmation').setValue('password1')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    fetchMock.mockImplementation(async () =>
+      json(422, { message: 'The email has already been taken.', errors: { email: ['The email has already been taken.'] } }),
+    )
+    await wrapper.findAll('button').find((b) => b.text() === 'Create mentee account').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('form').exists()).toBe(true)
+    expect(wrapper.get('#email').attributes('aria-invalid')).toBe('true')
+    expect(wrapper.get('#email-error').text()).toBe('The email has already been taken.')
+    // Entered values are kept.
+    expect(wrapper.get('#name').element.value).toBe('Ana')
+  })
+
+  it('shows no external login options', async () => {
+    ;({ wrapper } = await mountAt('/login'))
+    expect(wrapper.text()).not.toMatch(/google|github|facebook|apple|linkedin/i)
+    await wrapper.unmount()
+    ;({ wrapper } = await mountAt('/register'))
+    expect(wrapper.text()).not.toMatch(/google|github|facebook|apple|linkedin/i)
+  })
+})

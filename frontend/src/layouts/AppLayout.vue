@@ -50,6 +50,8 @@ async function logout() {
       <nav aria-label="Main">
         <ul class="nav">
           <template v-if="auth.isAuthenticated">
+            <li v-if="auth.isMentor"><RouterLink :to="{ name: 'agenda' }">My agenda</RouterLink></li>
+            <li v-else><RouterLink :to="{ name: 'mentors' }">Find mentors</RouterLink></li>
             <li><RouterLink :to="{ name: 'profile-edit' }">My profile</RouterLink></li>
             <li class="nav__user">
               <span>{{ auth.user.name }}</span>
@@ -62,6 +64,7 @@ async function logout() {
             </li>
           </template>
           <template v-else>
+            <li><RouterLink :to="{ name: 'mentors' }">Find mentors</RouterLink></li>
             <li><RouterLink :to="{ name: 'login' }">Log in</RouterLink></li>
             <li><RouterLink class="btn btn--primary" :to="{ name: 'register' }">Sign up</RouterLink></li>
           </template>

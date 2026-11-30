@@ -358,6 +358,43 @@ textarea {
   border-color: var(--danger) !important;
 }
 
+fieldset.field[tabindex='-1']:focus {
+  outline: none;
+}
+
+.checkbox {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  cursor: pointer;
+}
+
+.auth-page {
+  max-width: 36rem;
+}
+
+.summary-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.summary-list > div {
+  display: grid;
+  grid-template-columns: 8rem 1fr;
+  gap: 1rem;
+}
+
+.summary-list dt {
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.summary-list dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 /* Loading / error / empty states */
 .state {
   display: grid;
