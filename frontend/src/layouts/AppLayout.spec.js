@@ -42,4 +42,51 @@ describe('AppLayout session retry', () => {
     expect(wrapper.text()).not.toContain('We could not check')
     wrapper.unmount()
   })
+
+  async function mountSignedIn(fetchMock) {
+    vi.stubGlobal('fetch', fetchMock)
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const router = createAppRouter(createMemoryHistory())
+    await router.push('/')
+    const wrapper = mount(App, { attachTo: document.body, global: { plugins: [pinia, router] } })
+    await flushPromises()
+    return { wrapper, router }
+  }
+
+  const ana = { data: { id: 1, name: 'Ana', role: 'mentor', timezone: 'UTC' } }
+
+  it('logs out and goes home', async () => {
+    const fetchMock = vi.fn(async (url, opts) =>
+      opts?.method === 'POST' ? new Response(null, { status: 204 }) : json(200, ana),
+    )
+    const { wrapper, router } = await mountSignedIn(fetchMock)
+    await router.push('/profile')
+    await flushPromises()
+    await wrapper.findAll('button').find((b) => b.text() === 'Log out').trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('home'))
+    expect(wrapper.text()).toContain('Log in')
+    wrapper.unmount()
+  })
+
+  it('shows an error when logout fails', async () => {
+    const fetchMock = vi.fn(async (url, opts) =>
+      opts?.method === 'POST' ? json(500, { message: 'Logout broke' }) : json(200, ana),
+    )
+    const { wrapper } = await mountSignedIn(fetchMock)
+    await wrapper.findAll('button').find((b) => b.text() === 'Log out').trigger('click')
+    await vi.waitFor(() => expect(wrapper.find('[role="alert"]').exists()).toBe(true))
+    expect(wrapper.get('[role="alert"]').text()).toContain('Something went wrong')
+    wrapper.unmount()
+  })
+
+  it('moves focus to the main region after navigating', async () => {
+    const { wrapper, router } = await mountSignedIn(vi.fn(async () => json(200, ana)))
+    await router.push('/profile')
+    await flushPromises()
+    await router.push('/agenda')
+    await flushPromises()
+    expect(document.activeElement).toBe(wrapper.get('main').element)
+    wrapper.unmount()
+  })
 })
