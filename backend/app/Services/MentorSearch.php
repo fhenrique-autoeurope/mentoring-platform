@@ -111,9 +111,14 @@ class MentorSearch
             ->get()
             ->groupBy('mentor_id');
 
+        // Each slot knows its mentor (profile already loaded) so the response can
+        // carry the pro rata total without extra queries.
         $mentors->each(fn (User $mentor) => $mentor->setRelation(
             'matchingSlots',
-            ($slots->get($mentor->id) ?? collect())->take(self::SLOTS_PER_MENTOR)->values(),
+            ($slots->get($mentor->id) ?? collect())
+                ->take(self::SLOTS_PER_MENTOR)
+                ->each(fn (AvailabilitySlot $slot) => $slot->setRelation('mentor', $mentor))
+                ->values(),
         ));
     }
 }
