@@ -34,6 +34,9 @@ class MentorSlotsController extends Controller
             ->paginate($request->perPage())
             ->withQueryString();
 
+        $mentor->loadMissing('profile');
+        $slots->getCollection()->each(fn (AvailabilitySlot $slot) => $slot->setRelation('mentor', $mentor));
+
         return SlotResource::collection($slots);
     }
 }

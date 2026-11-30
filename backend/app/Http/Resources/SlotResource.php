@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\AvailabilitySlot;
+use App\Services\BookingService;
 use App\Support\Iso8601;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -24,6 +25,14 @@ class SlotResource extends JsonResource
             'ends_at' => Iso8601::utc($this->ends_at),
             'duration_minutes' => $this->durationMinutes(),
             'status' => $this->status->value,
+            // Shown only where the mentor (with profile) is loaded: public slot lists and
+            // search. Same pro rata rule as a booking; `null` while the mentor has no price.
+            $this->mergeWhen($this->relationLoaded('mentor') && $this->mentor->relationLoaded('profile'), fn () => [
+                'total_price_cents' => ($hourly = $this->mentor->profile?->hourly_price_cents) === null
+                    ? null
+                    : BookingService::totalPriceCents($hourly, $this->durationMinutes()),
+                'currency' => config('marketplace.currency'),
+            ]),
         ];
     }
 }

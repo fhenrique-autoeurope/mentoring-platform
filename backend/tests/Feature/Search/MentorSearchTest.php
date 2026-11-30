@@ -92,7 +92,7 @@ class MentorSearchTest extends TestCase
             'matching_slots_count' => 2,
         ], array_diff_key($result, ['slots' => true]));
 
-        $this->assertSame(['id', 'mentor_id', 'starts_at', 'ends_at', 'duration_minutes', 'status'], array_keys($result['slots'][0]));
+        $this->assertSame(['id', 'mentor_id', 'starts_at', 'ends_at', 'duration_minutes', 'status', 'total_price_cents', 'currency'], array_keys($result['slots'][0]));
         $this->assertSame('2026-12-08T10:00:00Z', $result['slots'][0]['starts_at']);
         $this->assertArrayNotHasKey('email', $result);
     }

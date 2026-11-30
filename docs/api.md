@@ -197,9 +197,13 @@ A slot is a block of free time a mentor offers. Times are stored and returned in
   "starts_at": "2026-12-08T13:00:00Z",
   "ends_at": "2026-12-08T14:30:00Z",
   "duration_minutes": 90,
-  "status": "open"
+  "status": "open",
+  "total_price_cents": 6750,
+  "currency": "EUR"
 }
 ```
+
+`total_price_cents` and `currency` appear only on **public** slots (`GET /api/mentors/{id}/slots` and the `slots` in search results), not in the mentor's own agenda (`/api/me/slots`). `total_price_cents` is the pro rata price of this slot, `hourly_price_cents × duration_minutes / 60` in integer cents rounded half up (see Bookings), so the client can show the price before booking and must not recompute it. It is `null` if the mentor has no hourly price. `currency` is the single configured currency (`EUR`).
 
 `status`: `open` | `booked`. `booked` slots have a booking (card 06); cancelling reopens them.
 
@@ -295,7 +299,7 @@ All parameters are read from the **query string**; a request body is ignored.
       "next_slot_at": "2026-12-08T10:00:00Z",
       "matching_slots_count": 7,
       "slots": [
-        { "id": 12, "mentor_id": 1, "starts_at": "2026-12-08T10:00:00Z", "ends_at": "2026-12-08T11:00:00Z", "duration_minutes": 60, "status": "open" }
+        { "id": 12, "mentor_id": 1, "starts_at": "2026-12-08T10:00:00Z", "ends_at": "2026-12-08T11:00:00Z", "duration_minutes": 60, "status": "open", "total_price_cents": 4500, "currency": "EUR" }
       ]
     }
   ],
