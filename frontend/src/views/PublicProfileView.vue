@@ -5,13 +5,12 @@ import AvatarImage from '../components/AvatarImage.vue'
 import EmptyState from '../components/EmptyState.vue'
 import ErrorState from '../components/ErrorState.vue'
 import LoadingState from '../components/LoadingState.vue'
-import LocalDateTime from '../components/LocalDateTime.vue'
+import SlotPicker from '../components/SlotPicker.vue'
 import { api, unwrap } from '../api/client'
 import { useAsync } from '../composables/useAsync'
 import { useAuthStore } from '../stores/auth'
 import { formatPrice } from '../utils/money'
 import { FIELD_LABELS, experienceLabel, isHttpUrl, missingFields } from '../utils/profile'
-import { timeZoneLabel } from '../utils/datetime'
 
 // Public profile: GET /api/users/{id}/profile. Mentor profiles are public;
 // mentee profiles need a signed-in viewer (guests get 404).
@@ -37,7 +36,6 @@ const price = computed(() =>
   isMentor.value ? formatPrice(profile.value.hourly_price_cents, profile.value.currency) : '',
 )
 const links = computed(() => (profile.value?.links ?? []).filter((link) => isHttpUrl(link.url)))
-const slots = computed(() => profile.value?.upcoming_slots ?? [])
 const ownerMissing = computed(() => (isOwner.value ? missingFields(profile.value) : []))
 const notFound = computed(() => error.value?.status === 404)
 </script>
@@ -120,33 +118,7 @@ const notFound = computed(() => error.value?.status === 404)
         </ul>
       </section>
 
-      <section v-if="isMentor" class="card stack" aria-labelledby="slots-title">
-        <h2 id="slots-title">Open slots</h2>
-        <p class="muted">
-          Times are in your time zone, {{ timeZoneLabel(auth.timeZone) }}.
-          <template v-if="profile.timezone && profile.timezone !== auth.timeZone">
-            {{ profile.name }} is in {{ timeZoneLabel(profile.timezone) }}.
-          </template>
-        </p>
-        <ul v-if="slots.length" class="slot-list">
-          <li v-for="slot in slots" :key="slot.id">
-            <LocalDateTime :value="slot.starts_at" :end="slot.ends_at" />
-            <span v-if="slot.duration_minutes" class="muted"> · {{ slot.duration_minutes }} min</span>
-          </li>
-        </ul>
-        <EmptyState
-          v-else
-          :title="isOwner ? 'You have no open slots' : 'No open slots right now'"
-          :message="
-            isOwner
-              ? 'Publish free time in your agenda so mentees can book you.'
-              : 'This mentor has no free time published at the moment. Check back later or look at other mentors.'
-          "
-        >
-          <RouterLink v-if="isOwner" class="btn" :to="{ name: 'agenda' }">Open my agenda</RouterLink>
-          <RouterLink v-else class="btn" :to="{ name: 'mentors' }">Find other mentors</RouterLink>
-        </EmptyState>
-      </section>
+      <SlotPicker v-if="isMentor" :profile="profile" />
     </template>
   </section>
 </template>
@@ -174,8 +146,7 @@ const notFound = computed(() => error.value?.status === 404)
   overflow-wrap: anywhere;
 }
 
-.link-list,
-.slot-list {
+.link-list {
   display: grid;
   gap: 0.5rem;
   margin: 0;

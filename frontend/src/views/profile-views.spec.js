@@ -260,10 +260,11 @@ describe('public profile', () => {
       routeFetch({
         'GET /api/user': () => json(200, { data: menteeUser }), // viewer in Asia/Tokyo
         'GET /api/users/4/profile': () => json(200, { data: mentorPublic }),
+        'GET /api/mentors/4/slots?per_page=50': () => json(200, { data: mentorPublic.upcoming_slots, meta: { current_page: 1, last_page: 1 } }),
       }),
     )
     ;({ wrapper } = await mountAt('/users/4'))
-    await until(wrapper, '.slot-list')
+    await until(wrapper, '.slot-list time')
     const text = wrapper.text()
     expect(text).toContain('Ana Mentor')
     expect(text).toMatch(/€45\.00|45,00\s?€/)
@@ -292,6 +293,7 @@ describe('public profile', () => {
       routeFetch({
         'GET /api/user': () => json(401, { message: 'Unauthenticated.' }),
         'GET /api/users/4/profile': () => json(200, { data: { ...mentorPublic, upcoming_slots: [] } }),
+        'GET /api/mentors/4/slots?per_page=50': () => json(200, { data: [], meta: { current_page: 1, last_page: 1 } }),
       }),
     )
     ;({ wrapper } = await mountAt('/users/4'))
@@ -306,6 +308,7 @@ describe('public profile', () => {
       routeFetch({
         'GET /api/user': () => json(200, { data: mentorUser }),
         'GET /api/users/4/profile': () => json(200, { data: { ...emptyMentorProfile, missing_fields: undefined } }),
+        'GET /api/mentors/4/slots?per_page=50': () => json(200, { data: [], meta: { current_page: 1, last_page: 1 } }),
       }),
     )
     ;({ wrapper } = await mountAt('/users/4'))

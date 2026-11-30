@@ -34,8 +34,20 @@ export const routes = [
   {
     path: '/mentors',
     name: 'mentors',
+    component: () => import('../views/MentorSearchView.vue'),
+    meta: { title: 'Find mentors' },
+  },
+  {
+    path: '/users/:id(\\d+)/book',
+    name: 'book',
+    component: () => import('../views/BookingReviewView.vue'),
+    meta: { title: 'Review your booking', requiresAuth: true, roles: ['mentee'] },
+  },
+  {
+    path: '/sessions',
+    name: 'sessions',
     component: () => import('../views/PlaceholderView.vue'),
-    meta: { title: 'Find mentors', card: '11' },
+    meta: { title: 'My sessions', card: '12', requiresAuth: true },
   },
   {
     path: '/profile',
