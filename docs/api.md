@@ -15,6 +15,7 @@ Base URL in development: the Vite dev server, `http://localhost:5173`. It proxie
 | 401 | Not signed in (any `Accept` header) | `{"message": "Unauthenticated."}` |
 | 403 | Signed in but not allowed (wrong role, not the owner) | `{"message": "..."}` |
 | 404 | Not found | `{"message": "..."}` |
+| 409 | Conflict with the current state (e.g. changing a booked slot) | `{"message": "..."}` |
 | 419 | Missing or wrong CSRF token | `{"message": "CSRF token mismatch."}` |
 | 422 | Validation failed | `{"message": "...", "errors": {"field": ["..."]}}` |
 | 429 | Rate limit hit (see below); `Retry-After` header = seconds to wait | `{"message": "Too many attempts. Try again in 42 seconds."}` |
@@ -181,3 +182,81 @@ Public profile (no `missing_fields`, no email).
 - Mentee profiles: signed-in users only. Signed-out visitors get `404 {"message": "Profile not found."}`, exactly like an unknown id, so ids cannot be probed.
 - Read-only: never creates data.
 - Rate limit: 60 requests per IP per minute → `429`.
+- Mentor profiles also include `upcoming_slots`: the next 10 open slots (see Availability), `[]` if none.
+
+## Availability slots (card 04)
+
+A slot is a block of free time a mentor offers. Times are stored and returned in UTC; the end is exclusive, so a slot ending at 11:00 and another starting at 11:00 do not overlap. The hourly price comes from the mentor profile; there is no per-slot price (pending card 21).
+
+### Slot object
+
+```json
+{
+  "id": 12,
+  "mentor_id": 1,
+  "starts_at": "2026-12-08T13:00:00Z",
+  "ends_at": "2026-12-08T14:30:00Z",
+  "duration_minutes": 90,
+  "status": "open"
+}
+```
+
+`status`: `open` | `booked`. Booking itself is card 06; until then every slot is `open`.
+
+### Rules for creating and moving slots
+
+| Rule | Error |
+| --- | --- |
+| `starts_at`/`ends_at` are ISO 8601 with an offset or `Z` (`2026-12-08T10:00:00-03:00`, `2026-12-08T13:00Z`) | `422` |
+| On a whole minute (no seconds) | `422` |
+| Start is in the future, at most 365 days ahead | `422` on `starts_at` |
+| End after start; length 15 min to 12 h | `422` on `ends_at` |
+| No overlap with any of the mentor's other slots (open or booked) | `422` on `starts_at`, the message names the conflicting slot |
+| Booked slots cannot be moved or deleted (needs a cancellation rule, card 21) | `409` |
+| Slots that have started cannot be moved or deleted | `409` |
+
+The length limits and the 365 days are **provisional** (config `marketplace.slots`) until the booking rules decision (card 21).
+
+### `GET /api/me/slots` (mentor)
+
+The signed-in mentor's own agenda: open and booked. Query: `from`, `to` (ISO 8601 with offset; a slot is included when it starts at or after `from` and before `to`), `status` (`open` | `booked`), `per_page` (1–100, default 50), `page`. Without `from`, only slots starting from now.
+
+```
+GET /api/me/slots?from=2026-12-07T00:00:00Z&to=2026-12-14T00:00:00Z
+```
+
+```json
+{
+  "data": [ { "id": 12, "mentor_id": 1, "starts_at": "2026-12-08T13:00:00Z", "ends_at": "2026-12-08T14:30:00Z", "duration_minutes": 90, "status": "open" } ],
+  "links": { "first": "...", "last": "...", "prev": null, "next": null },
+  "meta": { "current_page": 1, "last_page": 1, "per_page": 50, "total": 1, "from": 1, "to": 1, "path": "...", "links": [] }
+}
+```
+
+Mentees: `403`. Guests: `401`.
+
+### `POST /api/me/slots` (mentor)
+
+```json
+{ "starts_at": "2026-12-08T10:00:00-03:00", "ends_at": "2026-12-08T11:30:00-03:00" }
+```
+
+→ `201 {"data": Slot}` (here `starts_at` = `2026-12-08T13:00:00Z`).
+
+### `PATCH /api/me/slots/{id}` (mentor, owner)
+
+Move or resize. Send `starts_at`, `ends_at` or both. `status` cannot be set (`422`).
+
+```json
+{ "ends_at": "2026-12-08T12:00:00-03:00" }
+```
+
+→ `200 {"data": Slot}`. Not the owner: `403`. Booked or started: `409`. Unknown: `404`.
+
+### `DELETE /api/me/slots/{id}` (mentor, owner)
+
+→ `204`. Not the owner: `403`. Booked or started: `409`. Unknown: `404`.
+
+### `GET /api/mentors/{id}/slots` (public)
+
+A mentor's bookable slots: only `open` slots that have not started, earliest first. Same `from`, `to`, `per_page`, `page` query as above. Paginated like `/api/me/slots`. Not a mentor or unknown id: `404`. Rate limit: 60 requests per IP per minute → `429`.

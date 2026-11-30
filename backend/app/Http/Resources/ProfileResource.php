@@ -15,7 +15,22 @@ use Illuminate\Http\Resources\Json\JsonResource;
  */
 class ProfileResource extends JsonResource
 {
+    /** Number of upcoming open slots shown on a public mentor profile. */
+    public const UPCOMING_SLOTS = 10;
+
     private bool $forOwner = false;
+
+    private bool $withUpcomingSlots = false;
+
+    /**
+     * Public mentor view: include the next open slots (card 04).
+     */
+    public function withUpcomingSlots(): self
+    {
+        $this->withUpcomingSlots = true;
+
+        return $this;
+    }
 
     public static function forOwner(Profile $profile): self
     {
@@ -47,6 +62,12 @@ class ProfileResource extends JsonResource
             'timezone' => $user->timezone,
             'updated_at' => Iso8601::utc($this->updated_at),
             'missing_fields' => $this->when($this->forOwner, fn () => $this->missingFields()),
+            'upcoming_slots' => $this->when(
+                $this->withUpcomingSlots && $isMentor,
+                fn () => SlotResource::collection(
+                    $user->availabilitySlots()->open()->upcoming()->orderBy('starts_at')->limit(self::UPCOMING_SLOTS)->get()
+                ),
+            ),
         ];
     }
 }

@@ -27,6 +27,6 @@ class PublicProfileController extends Controller
         }
         $profile->setRelation('user', $user);
 
-        return ProfileResource::make($profile);
+        return ProfileResource::make($profile)->withUpcomingSlots();
     }
 }
