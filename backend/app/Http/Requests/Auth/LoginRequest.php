@@ -6,7 +6,6 @@ use Illuminate\Auth\Events\Lockout;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class LoginRequest extends FormRequest
@@ -62,6 +61,8 @@ class LoginRequest extends FormRequest
 
     private function throttleKey(): string
     {
-        return Str::transliterate($this->string('email').'|'.$this->ip());
+        // Hash the exact (lowercased) email: transliteration would make different
+        // addresses such as josé@ and jose@ share one lockout.
+        return 'login|'.hash('sha256', (string) $this->string('email')).'|'.$this->ip();
     }
 }

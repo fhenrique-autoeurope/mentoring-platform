@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Auth;
 
+use App\Enums\Role;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
@@ -22,7 +23,10 @@ class AuthController extends Controller
     {
         $this->ensureSession($request);
 
-        $user = User::create($request->validated());
+        // role is not mass assignable: set it explicitly from the validated input.
+        $user = new User($request->safe()->only(['name', 'email', 'password', 'timezone']));
+        $user->role = Role::from($request->validated('role'));
+        $user->save();
 
         Auth::guard('web')->login($user);
         $request->session()->regenerate();

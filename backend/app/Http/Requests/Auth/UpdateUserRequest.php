@@ -7,7 +7,7 @@ use Illuminate\Foundation\Http\FormRequest;
 class UpdateUserRequest extends FormRequest
 {
     /**
-     * Role and email cannot be changed here.
+     * Only name and timezone can change. Any `role` key, even null or "", is a 422.
      *
      * @return array<string, mixed>
      */
@@ -15,8 +15,8 @@ class UpdateUserRequest extends FormRequest
     {
         return [
             'name' => ['sometimes', 'required', 'string', 'max:100'],
-            'timezone' => ['sometimes', 'required', 'string', 'timezone:all'],
-            'role' => ['prohibited'],
+            'timezone' => ['sometimes', 'required', 'string', 'timezone:all_with_bc'],
+            'role' => ['missing'],
         ];
     }
 
@@ -25,6 +25,6 @@ class UpdateUserRequest extends FormRequest
      */
     public function messages(): array
     {
-        return ['role.prohibited' => 'The role cannot be changed.'];
+        return ['role.missing' => 'The role cannot be changed.'];
     }
 }

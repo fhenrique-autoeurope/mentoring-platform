@@ -17,7 +17,7 @@ class CurrentUserController extends Controller
     public function update(UpdateUserRequest $request): UserResource
     {
         $user = $request->user();
-        $user->update($request->validated());
+        $user->update($request->safe()->only(['name', 'timezone']));
 
         return UserResource::make($user);
     }

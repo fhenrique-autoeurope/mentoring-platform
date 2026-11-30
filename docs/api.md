@@ -4,9 +4,9 @@ Base URL in development: the Vite dev server, `http://localhost:5173`. It proxie
 
 ## Conventions
 
-- **Format:** JSON. Send `Accept: application/json`. Every response body is wrapped in `{"data": ...}`. Paginated lists also return `links` and `meta`.
+- **Format:** JSON. Send `Accept: application/json`. Successful responses with a body are wrapped in `{"data": ...}`; paginated lists also return `links` and `meta`. Error responses are **not** wrapped (see the table below), and `204` responses have no body.
 - **Datetimes:** always UTC, ISO 8601, second precision, with `Z`: `"2026-12-01T09:00:00Z"`. Datetimes you send must include an offset or `Z` (e.g. `2026-12-01T10:00:00+01:00`); the API stores and returns UTC. The SPA converts to the viewer's `timezone` for display.
-- **Time zones:** IANA names, e.g. `Europe/Lisbon`.
+- **Time zones:** IANA names, e.g. `Europe/Lisbon`. Legacy aliases that browsers still report (`Asia/Calcutta`, `Europe/Kiev`, `US/Eastern`, `Etc/GMT+3`) are accepted and stored as sent.
 - **Errors:**
 
 | Status | When | Body |
@@ -17,7 +17,7 @@ Base URL in development: the Vite dev server, `http://localhost:5173`. It proxie
 | 404 | Not found | `{"message": "..."}` |
 | 419 | Missing or wrong CSRF token | `{"message": "CSRF token mismatch."}` |
 | 422 | Validation failed | `{"message": "...", "errors": {"field": ["..."]}}` |
-| 429 | Too many login attempts | `{"message": "Too many login attempts. Try again in N seconds."}` |
+| 429 | Rate limit hit (see below); has a `Retry-After` header | `{"message": "..."}` |
 
 ## Authentication (Sanctum SPA cookie auth)
 
@@ -63,11 +63,13 @@ Creates the account and signs it in.
 | --- | --- |
 | `name` | required, max 100 |
 | `email` | required, valid email, max 255, unique (case-insensitive; stored lowercase) |
-| `password` | required, min 8, max 255, must match `password_confirmation` |
+| `password` | required, min 8 characters, **max 72 bytes** (bcrypt ignores anything longer; accented letters and symbols take 2–4 bytes), must match `password_confirmation` |
 | `role` | required, `mentor` or `mentee` |
-| `timezone` | required, IANA time zone |
+| `timezone` | required, IANA time zone (legacy aliases accepted) |
 
-→ `201 {"data": User}`. Errors: `422`.
+→ `201 {"data": User}`. Errors: `422`; `429` after 10 registrations per IP per hour.
+
+**Email enumeration trade-off:** a taken email returns `422` "The email has already been taken.", which tells a visitor that the address has an account. We keep it because sign-up must tell real users why it failed; the per-IP limit slows bulk probing. Login does not reveal whether an email exists.
 
 ### `POST /api/login`
 
@@ -76,7 +78,11 @@ Creates the account and signs it in.
 ```
 
 → `200 {"data": User}`.
-Wrong email or password → `422` with the error on `email` (same message for both). After 5 failed attempts for an email + IP: `429` for 60 seconds.
+Wrong email or password → `422` with the error on `email` (same message for both).
+
+Rate limits (`429` + `Retry-After`):
+- 5 failed attempts for one email from one IP → locked for 60 seconds.
+- 20 login requests per IP per minute, across all emails (stops password spraying).
 
 ### `POST /api/logout`
 
@@ -94,7 +100,7 @@ Update your own account. All fields optional.
 { "name": "Ana M.", "timezone": "America/Sao_Paulo" }
 ```
 
-→ `200 {"data": User}`. Sending `role` → `422` (role cannot be changed). Email and password changes are not in this version.
+→ `200 {"data": User}`. Any `role` key, even `null` or `""`, → `422` (role cannot be changed). Email and password changes are not in this version.
 
 ### Roles
 
