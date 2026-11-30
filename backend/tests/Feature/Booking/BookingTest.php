@@ -266,6 +266,58 @@ class BookingTest extends TestCase
         $this->assertDatabaseCount('bookings', 0);
     }
 
+    public function test_booking_times_are_snapshots_of_the_slot(): void
+    {
+        $mentee = User::factory()->mentee()->create();
+        $slot = $this->slot($this->mentor(), '2026-12-08 10:00');
+        $this->book($mentee, [$slot->id], 'time-snapshot')->assertCreated();
+
+        // Direct update: the slot API refuses to move a booked slot, but a
+        // snapshot must not depend on the slot row at all.
+        AvailabilitySlot::query()->whereKey($slot->id)->update([
+            'starts_at' => '2026-12-08 12:00:00',
+            'ends_at' => '2026-12-08 13:00:00',
+        ]);
+
+        $this->actingAs($mentee)->getJson('/api/bookings')
+            ->assertOk()
+            ->assertJsonPath('data.0.starts_at', '2026-12-08T10:00:00Z')
+            ->assertJsonPath('data.0.ends_at', '2026-12-08T11:00:00Z')
+            ->assertJsonPath('data.0.duration_minutes', 60);
+    }
+
+    public function test_a_cancelled_slot_can_be_booked_again(): void
+    {
+        $slot = $this->slot($this->mentor(), '2026-12-08 10:00');
+        $first = User::factory()->mentee()->create();
+        $bookingId = $this->book($first, [$slot->id], 'first-booking')->assertCreated()->json('data.0.id');
+
+        $this->actingAs($first)->deleteJson("/api/bookings/{$bookingId}")->assertNoContent();
+
+        $second = User::factory()->mentee()->create();
+        $this->book($second, [$slot->id], 'second-booking')
+            ->assertCreated()
+            ->assertJsonPath('data.0.slot_id', $slot->id);
+
+        $this->assertDatabaseCount('bookings', 2);
+        $this->assertSame(SlotStatus::Booked, $slot->fresh()->status);
+    }
+
+    public function test_cancel_records_who_cancelled(): void
+    {
+        $mentor = $this->mentor();
+        $slot = $this->slot($mentor, '2026-12-08 10:00');
+        $mentee = User::factory()->mentee()->create();
+        $bookingId = $this->book($mentee, [$slot->id], 'who-cancelled')->assertCreated()->json('data.0.id');
+
+        $this->actingAs($mentor)->deleteJson("/api/bookings/{$bookingId}")->assertNoContent();
+
+        $this->assertDatabaseHas('bookings', ['id' => $bookingId, 'cancelled_by' => $mentor->id]);
+        $this->actingAs($mentee)->getJson('/api/bookings')
+            ->assertOk()
+            ->assertJsonPath('data.0.cancelled_by', $mentor->id);
+    }
+
     public function test_mentee_can_cancel_and_the_slot_reopens(): void
     {
         $slot = $this->slot($this->mentor(), '2026-12-08 10:00');

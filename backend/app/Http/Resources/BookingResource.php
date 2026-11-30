@@ -25,12 +25,14 @@ class BookingResource extends JsonResource
             'mentor_id' => $this->mentor_id,
             'mentee_id' => $this->mentee_id,
             'starts_at' => Iso8601::utc($this->starts_at),
-            'ends_at' => Iso8601::utc($this->slot->ends_at),
-            'duration_minutes' => $this->starts_at->diffInMinutes($this->slot->ends_at),
+            // Both times are snapshots: they survive a change or deletion of the slot.
+            'ends_at' => Iso8601::utc($this->ends_at),
+            'duration_minutes' => $this->starts_at->diffInMinutes($this->ends_at),
             'price_cents' => $this->price_cents,
             'currency' => $this->currency,
             'status' => $this->status->value,
             'cancelled_at' => Iso8601::utc($this->cancelled_at),
+            'cancelled_by' => $this->cancelled_by,
             // Names and bios are visible to signed-in users; no email or contact details.
             'mentor' => $this->when($viewer?->isMentee(), fn () => [
                 'id' => $this->mentor_id,

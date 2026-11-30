@@ -10,12 +10,15 @@ return new class extends Migration
     {
         Schema::create('bookings', function (Blueprint $table) {
             $table->id();
-            // One booking per whole slot: a cancelled booking frees the slot again.
-            $table->foreignId('slot_id')->unique()->constrained('availability_slots')->cascadeOnDelete();
+            // One active booking per slot is enforced by the guarded status update
+            // in BookingService. No unique(slot_id): a cancelled booking frees the
+            // slot, and a new booking for that slot must be allowed.
+            $table->foreignId('slot_id')->constrained('availability_slots')->cascadeOnDelete();
             $table->foreignId('mentee_id')->constrained('users')->cascadeOnDelete();
             // Snapshots: booked slots cannot move and the price is fixed at booking time.
             $table->foreignId('mentor_id')->constrained('users')->cascadeOnDelete();
             $table->dateTime('starts_at');
+            $table->dateTime('ends_at');
             $table->unsignedInteger('price_cents');
             $table->string('currency', 3);
 
@@ -25,8 +28,10 @@ return new class extends Migration
 
             $table->string('status', 16)->default('confirmed');
             $table->timestamp('cancelled_at')->nullable();
+            $table->foreignId('cancelled_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();
 
+            $table->index('slot_id');
             $table->index(['mentee_id', 'starts_at']);
             $table->index(['mentor_id', 'starts_at']);
             $table->index(['mentee_id', 'idempotency_key']);

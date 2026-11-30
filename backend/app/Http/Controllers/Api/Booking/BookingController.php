@@ -9,6 +9,7 @@ use App\Http\Resources\BookingResource;
 use App\Models\Booking;
 use App\Services\BookingService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
@@ -45,11 +46,11 @@ class BookingController extends Controller
         return BookingResource::collection($bookings)->response()->setStatusCode(201);
     }
 
-    public function destroy(Booking $booking): Response
+    public function destroy(Request $request, Booking $booking): Response
     {
         Gate::authorize('cancel', $booking);
 
-        $this->bookings->cancel($booking);
+        $this->bookings->cancel($booking, $request->user());
 
         return response()->noContent();
     }

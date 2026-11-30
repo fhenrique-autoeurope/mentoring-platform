@@ -22,6 +22,7 @@ class BookingFactory extends Factory
             'mentee_id' => User::factory(),
             'mentor_id' => $slot->mentor_id,
             'starts_at' => $slot->starts_at,
+            'ends_at' => $slot->ends_at,
             'price_cents' => 4500,
             'currency' => 'BRL',
             'idempotency_key' => fake()->uuid(),

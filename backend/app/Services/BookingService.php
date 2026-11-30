@@ -117,6 +117,7 @@ class BookingService
                     'mentee_id' => $mentee->id,
                     'mentor_id' => $slot->mentor_id,
                     'starts_at' => $slot->starts_at,
+                    'ends_at' => $slot->ends_at,
                     'price_cents' => $price,
                     'currency' => $rules['currency'],
                     'idempotency_key' => $idempotencyKey,
@@ -128,9 +129,9 @@ class BookingService
         });
     }
 
-    public function cancel(Booking $booking): Booking
+    public function cancel(Booking $booking, User $actor): Booking
     {
-        return DB::transaction(function () use ($booking) {
+        return DB::transaction(function () use ($booking, $actor) {
             $booking = Booking::query()->lockForUpdate()->findOrFail($booking->getKey());
 
             if ($booking->isCancelled()) {
@@ -145,6 +146,7 @@ class BookingService
             $booking->update([
                 'status' => BookingStatus::Cancelled->value,
                 'cancelled_at' => CarbonImmutable::now(),
+                'cancelled_by' => $actor->id,
             ]);
 
             AvailabilitySlot::query()

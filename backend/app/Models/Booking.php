@@ -22,12 +22,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'mentee_id',
     'mentor_id',
     'starts_at',
+    'ends_at',
     'price_cents',
     'currency',
     'idempotency_key',
     'payload_hash',
     'status',
     'cancelled_at',
+    'cancelled_by',
 ])]
 class Booking extends Model
 {
@@ -42,6 +44,7 @@ class Booking extends Model
     {
         return [
             'starts_at' => 'immutable_datetime',
+            'ends_at' => 'immutable_datetime',
             'cancelled_at' => 'immutable_datetime',
             'price_cents' => 'integer',
             'status' => BookingStatus::class,
