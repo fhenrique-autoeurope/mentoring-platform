@@ -109,10 +109,13 @@ describe('API-provided totals', () => {
     expect(result.fromApi).toBe(false)
   })
 
-  it('reads the booking total, with the old field as fallback', () => {
+  it('reads the booking total and never falls back to the hourly rate', () => {
     expect(bookingTotalCents({ total_price_cents: 2500, price_cents: 3333 })).toBe(2500)
-    expect(bookingTotalCents({ price_cents: 3333 })).toBe(3333)
-    expect(bookingTotalCents(null)).toBe(0)
+    // price_cents is the hourly rate: never a fallback for the total.
+    expect(bookingTotalCents({ price_cents: 3333 })).toBeNull()
+    expect(bookingTotalCents({ total_price_cents: '2500' })).toBeNull()
+    expect(bookingTotalCents(null)).toBeNull()
+    expect(bookingTotalCents({ total_price_cents: 0 })).toBe(0)
   })
 })
 
@@ -189,9 +192,9 @@ describe('buildSearchParams', () => {
     expect(huge.errors.min).toContain('up to 10000')
   })
 
-  it('rejects a window longer than 366 days', () => {
+  it('rejects a window longer than 365 days', () => {
     expect(buildSearchParams({ from: '2026-01-01', to: '2026-12-31' }, { timeZone: zone }).errors).toEqual({})
-    expect(buildSearchParams({ from: '2026-01-01', to: '2027-01-02' }, { timeZone: zone }).errors.to).toContain('366')
+    expect(buildSearchParams({ from: '2026-01-01', to: '2027-01-01' }, { timeZone: zone }).errors.to).toContain('365')
   })
 
   it('checks that ranges are in order', () => {

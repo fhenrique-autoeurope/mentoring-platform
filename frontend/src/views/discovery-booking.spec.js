@@ -4,7 +4,8 @@ import { createMemoryHistory } from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.vue'
 import { createAppRouter } from '../router'
-import { createBookings, newIdempotencyKey } from '../api/mentors'
+import { bookingKeyFor, clearBookingKeys, createBookings, newIdempotencyKey } from '../api/mentors'
+import { useAuthStore } from '../stores/auth'
 
 function json(status, body) {
   return new Response(body === undefined ? null : JSON.stringify(body), {
@@ -346,8 +347,8 @@ describe('booking review and confirmation', () => {
 
   it('shows mentor, times in the mentee zone, length and price, then confirms with an Idempotency-Key', async () => {
     const booked = [
-      { id: 50, slot_id: 1, mentor_id: 4, mentee_id: 9, starts_at: s1.starts_at, ends_at: s1.ends_at, duration_minutes: 60, price_cents: 4500, currency: 'BRL', status: 'confirmed' },
-      { id: 51, slot_id: 2, mentor_id: 4, mentee_id: 9, starts_at: s2.starts_at, ends_at: s2.ends_at, duration_minutes: 60, price_cents: 4500, currency: 'BRL', status: 'confirmed' },
+      { id: 50, slot_id: 1, mentor_id: 4, mentee_id: 9, starts_at: s1.starts_at, ends_at: s1.ends_at, duration_minutes: 60, hourly_price_cents: 4500, total_price_cents: 4500, price_cents: 4500, currency: 'EUR', status: 'confirmed' },
+      { id: 51, slot_id: 2, mentor_id: 4, mentee_id: 9, starts_at: s2.starts_at, ends_at: s2.ends_at, duration_minutes: 60, hourly_price_cents: 4500, total_price_cents: 4500, price_cents: 4500, currency: 'EUR', status: 'confirmed' },
     ]
     const fetchMock = routes({ 'POST /api/bookings': () => json(201, { data: booked }) })
     vi.stubGlobal('fetch', fetchMock)
@@ -373,7 +374,7 @@ describe('booking review and confirmation', () => {
     expect(post[1].headers['Idempotency-Key']).toMatch(/\S{8,}/)
     expect(wrapper.text()).toContain('Your session is booked')
     expect(document.activeElement).toBe(wrapper.get('.alert--success').element)
-    expect(wrapper.text()).toMatch(/BRL\s?90\.00|R\$\s?90[.,]00/)
+    expect(wrapper.text()).toMatch(/€90\.00|90,00\s?€/)
     const next = wrapper.findAll('a').find((a) => a.text() === 'View my sessions')
     expect(next.attributes('href')).toBe('/sessions')
   })
@@ -430,7 +431,7 @@ describe('booking review and confirmation', () => {
   it('keeps the review and shows the message on other errors, and can retry with the same key', async () => {
     let calls = 0
     const fetchMock = routes({
-      'POST /api/bookings': () => (++calls === 1 ? json(422, { message: 'Over 3 hours.', errors: {} }) : json(201, { data: [] })),
+      'POST /api/bookings': () => (++calls === 1 ? json(422, { message: 'Over 3 hours.', errors: {} }) : json(201, { data: bookedFor(s1) })),
     })
     vi.stubGlobal('fetch', fetchMock)
     document.cookie = 'XSRF-TOKEN=t'
@@ -564,6 +565,73 @@ describe('booking review and confirmation', () => {
     expect(wrapper.get('.alert--success').text()).not.toMatch(/33[.,]33/)
   })
 
+  it('does not treat a replayed cancelled booking as booked, and books again with a new key', async () => {
+    let calls = 0
+    const cancelled = { ...bookedFor(s1)[0], status: 'cancelled', cancelled_at: '2026-12-01T00:00:00Z' }
+    const fetchMock = routes({
+      'POST /api/bookings': () => (++calls === 1 ? json(201, { data: [cancelled] }) : json(201, { data: bookedFor(s1) })),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    document.cookie = 'XSRF-TOKEN=t'
+    sessionStorage.setItem('booking-key:4:1', 'stale-key')
+    ;({ wrapper } = await mountAt('/users/4/book?slots=1'))
+    await until(wrapper, '#review-title')
+    await button(wrapper, 'Confirm booking').trigger('click')
+    const alert = await until(wrapper, '.alert--error')
+    expect(alert.text()).toContain('cancelled')
+    expect(wrapper.find('.alert--success').exists()).toBe(false)
+    await button(wrapper, 'Confirm booking').trigger('click')
+    await until(wrapper, '.alert--success')
+    const keys = fetchMock.mock.calls
+      .filter(([, i]) => i?.method === 'POST' && String(i.body).includes('slot_ids'))
+      .map(([, i]) => i.headers['Idempotency-Key'])
+    expect(keys[0]).toBe('stale-key')
+    expect(keys[1]).not.toBe('stale-key')
+  })
+
+  it('shows no price (and never the hourly rate) when the booking has no total', async () => {
+    const noTotal = [{ ...bookedFor(s1)[0], total_price_cents: undefined, hourly_price_cents: 3333, price_cents: 3333 }]
+    vi.stubGlobal('fetch', routes({ 'POST /api/bookings': () => json(201, { data: noTotal }) }))
+    document.cookie = 'XSRF-TOKEN=t'
+    ;({ wrapper } = await mountAt('/users/4/book?slots=1'))
+    await until(wrapper, '#review-title')
+    await button(wrapper, 'Confirm booking').trigger('click')
+    const ok = await until(wrapper, '.alert--success')
+    expect(ok.text()).toContain('Booking confirmed')
+    expect(wrapper.text()).not.toMatch(/33[.,]33/)
+    expect(wrapper.text()).not.toContain('Price:')
+  })
+
+  it('ignores a late answer of an older load when the slots changed meanwhile', async () => {
+    let releaseOld
+    const old = new Promise((resolve) => {
+      releaseOld = resolve
+    })
+    const fetchMock = routes({
+      'GET /api/mentors/4/slots': async (url) => {
+        // The first review (slot 1) is slow; the second (slot 2) is fast.
+        if (!fetchMock.firstSeen) {
+          fetchMock.firstSeen = true
+          await old
+          return json(200, { data: [s1], meta: page1 })
+        }
+        return json(200, { data: [s2], meta: page1 })
+      },
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    let router
+    ;({ wrapper, router } = await mountAt('/users/4/book?slots=1'))
+    await router.push('/users/4/book?slots=2')
+    await until(wrapper, '#review-title')
+    releaseOld()
+    await flushPromises()
+    const times = wrapper.findAll('.summary-list-plain time')
+    expect(times).toHaveLength(1)
+    expect(times[0].attributes('datetime')).toBe(s2.starts_at)
+    expect(sessionStorage.getItem('booking-key:4:1')).toBeNull()
+    expect(sessionStorage.getItem('booking-key:4:2')).toBeTruthy()
+  })
+
   it('shows a free booking as Free and a retryable load error', async () => {
     let fail = true
     vi.stubGlobal(
@@ -587,6 +655,30 @@ describe('booking review and confirmation', () => {
     ;({ wrapper, router } = await mountAt('/users/4/book?slots=1'))
     expect(router.currentRoute.value.name).toBe('login')
     expect(router.currentRoute.value.query.redirect).toBe('/users/4/book?slots=1')
+  })
+})
+
+describe('stored booking keys', () => {
+  it('are cleared by clearBookingKeys, on logout and when the session is cleared', async () => {
+    bookingKeyFor(4, [1, 2])
+    bookingKeyFor(5, [3])
+    sessionStorage.setItem('other', 'keep')
+    clearBookingKeys()
+    expect(Object.keys(sessionStorage)).toEqual(['other'])
+
+    setActivePinia(createPinia())
+    const auth = useAuthStore()
+    auth.user = mentee
+    bookingKeyFor(4, [1])
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 204 })))
+    document.cookie = 'XSRF-TOKEN=t'
+    await auth.logout()
+    expect(sessionStorage.getItem('booking-key:4:1')).toBeNull()
+
+    bookingKeyFor(4, [1])
+    auth.clear()
+    expect(sessionStorage.getItem('booking-key:4:1')).toBeNull()
+    expect(sessionStorage.getItem('other')).toBe('keep')
   })
 })
 

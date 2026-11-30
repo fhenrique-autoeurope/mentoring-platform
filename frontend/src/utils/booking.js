@@ -5,8 +5,8 @@ import { formatPrice, inputToCents } from './money'
 
 /** The API accepts hourly prices from 0 to 1,000,000 cents. */
 export const MAX_PRICE_CENTS = 1_000_000
-/** Longest search window the API accepts, in days. */
-export const MAX_WINDOW_DAYS = 366
+/** Longest search window we send, in days. The API allows 366; 365 keeps clear of the DST edge. */
+export const MAX_WINDOW_DAYS = 365
 
 /**
  * Check a set of selected slots against the booking rules: slots must be
@@ -55,12 +55,12 @@ export function slotsPriceCents(hourlyCents, slots) {
 }
 
 /**
- * What one booking costs, as the API says: `total_price_cents` (pro rata,
- * computed by the backend), falling back to the old `price_cents` field only
- * for responses from a backend that predates it.
+ * What one booking costs, as the API says: `total_price_cents`. Returns null
+ * when it is missing: `price_cents` is the HOURLY rate, so it is never a
+ * fallback (showing it would be a wrong price).
  */
 export function bookingTotalCents(booking) {
-  return booking?.total_price_cents ?? booking?.price_cents ?? 0
+  return Number.isInteger(booking?.total_price_cents) ? booking.total_price_cents : null
 }
 
 /**

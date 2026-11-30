@@ -57,6 +57,17 @@ export function forgetBookingKey(mentorId, slotIds) {
   }
 }
 
+/** Remove every stored key (on logout), so a later account never replays an old one. */
+export function clearBookingKeys() {
+  try {
+    const store = globalThis.sessionStorage
+    if (!store) return
+    for (const name of Object.keys(store)) if (name.startsWith(KEY_PREFIX)) store.removeItem(name)
+  } catch {
+    // storage blocked: nothing to clear
+  }
+}
+
 /** POST /api/bookings: books every slot in `slotIds` (atomic). Resolves to Booking[]. */
 export async function createBookings(slotIds, idempotencyKey) {
   const body = await api.post('/api/bookings', { slot_ids: slotIds }, { headers: { 'Idempotency-Key': idempotencyKey } })

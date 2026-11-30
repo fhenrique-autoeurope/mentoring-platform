@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { api, ensureCsrfCookie, unwrap } from '../api/client'
+import { clearBookingKeys } from '../api/mentors'
 import { resolveTimeZone } from '../utils/datetime'
 
 // Signed-in user state. User = {id, name, email, role, timezone, created_at}.
@@ -66,6 +67,7 @@ export const useAuthStore = defineStore('auth', () => {
       if (error.status !== 401 && error.status !== 419) throw error
     }
     user.value = null
+    clearBookingKeys()
   }
 
   /** PATCH /api/user with {name?, timezone?}. Role cannot change. */
@@ -77,6 +79,7 @@ export const useAuthStore = defineStore('auth', () => {
   /** Forget the user locally (e.g. after a 401 from any request). */
   function clear() {
     user.value = null
+    clearBookingKeys()
   }
 
   return {

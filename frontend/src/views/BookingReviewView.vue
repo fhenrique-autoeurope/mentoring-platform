@@ -48,12 +48,21 @@ const hourly = computed(() => profile.value?.hourly_price_cents ?? null)
 const price = computed(() => bookingPrice(hourly.value, profile.value?.currency, selection.value?.slots ?? []))
 const priceCents = computed(() => price.value.cents)
 const priceText = computed(() => price.value.text)
+// Prices of what was booked, from the API's total_price_cents only. When a
+// total is missing the price is left out (neutral) rather than guessed.
 const bookedTotal = computed(() => {
   const list = bookings.value ?? []
-  if (!list.length || new Set(list.map((b) => b.currency)).size !== 1) return ''
-  const cents = list.reduce((sum, b) => sum + bookingTotalCents(b), 0)
+  const totals = list.map(bookingTotalCents)
+  if (!list.length || totals.includes(null) || new Set(list.map((b) => b.currency)).size !== 1) return ''
+  const cents = totals.reduce((sum, c) => sum + c, 0)
   return cents === 0 ? 'Free' : formatPrice(cents, list[0].currency)
 })
+
+function bookingPriceText(booking) {
+  const cents = bookingTotalCents(booking)
+  if (cents === null) return ''
+  return cents === 0 ? 'Free' : formatPrice(cents, booking.currency)
+}
 
 /** Back to the mentor's profile with fresh choices. */
 function backToChoices(unavailable) {
@@ -66,17 +75,24 @@ function backToChoices(unavailable) {
 
 // Read pages until every wanted slot is found or the last page is reached,
 // so a slot far down a long list is never reported as gone by mistake.
-async function loadOpenSlots(ids) {
+async function loadOpenSlots(mentor, ids) {
   const found = []
   for (let page = 1; ; page++) {
-    const body = await listMentorSlots(mentorId.value, { page })
+    const body = await listMentorSlots(mentor, { page })
     found.push(...(body?.data ?? []))
     const last = body?.meta?.last_page ?? 1
     if (ids.every((id) => found.some((slot) => slot.id === id)) || page >= last) return found
   }
 }
 
+// Only the latest load may update the page: if the slots or the mentor change
+// while an older load is still running, its late answer is dropped, so slots
+// and key can never belong to different reviews.
+let latestLoad = 0
+
 async function load() {
+  const call = ++latestLoad
+  const stale = () => call !== latestLoad
   loading.value = true
   loadError.value = null
   profile.value = null
@@ -84,19 +100,25 @@ async function load() {
   bookings.value = null
   submitError.value = null
   try {
-    if (!wantedIds.value.length) return backToChoices(false)
-    profile.value = unwrap(await api.get(`/api/users/${mentorId.value}/profile`))
-    if (profile.value.role !== 'mentor') return backToChoices(false)
-    idempotencyKey.value = bookingKeyFor(mentorId.value, wantedIds.value)
-    const open = await loadOpenSlots(wantedIds.value)
-    const chosen = wantedIds.value.map((id) => open.find((slot) => slot.id === id))
+    const ids = wantedIds.value
+    const mentor = mentorId.value
+    if (!ids.length) return backToChoices(false)
+    const loaded = unwrap(await api.get(`/api/users/${mentor}/profile`))
+    if (stale()) return
+    if (loaded.role !== 'mentor') return backToChoices(false)
+    const open = await loadOpenSlots(mentor, ids)
+    if (stale()) return
+    const chosen = ids.map((id) => open.find((slot) => slot.id === id))
     if (chosen.some((slot) => !slot)) return backToChoices(true)
+    profile.value = loaded
+    idempotencyKey.value = bookingKeyFor(mentor, ids)
     selection.value = checkSelection(chosen)
   } catch (err) {
+    if (stale()) return
     if (err.status === 404) return backToChoices(true)
     loadError.value = err
   } finally {
-    loading.value = false
+    if (!stale()) loading.value = false
   }
 }
 
@@ -105,11 +127,21 @@ async function confirm() {
   submitting.value = true
   submitError.value = null
   try {
-    bookings.value = await createBookings(
+    const result = await createBookings(
       selection.value.slots.map((slot) => slot.id),
       idempotencyKey.value,
     )
     forgetBookingKey(mentorId.value, wantedIds.value)
+    // A replay of an old key can return a booking that was cancelled since.
+    // Only confirmed bookings are a success; otherwise start over with a new key.
+    if (!Array.isArray(result) || !result.length || result.some((b) => b.status !== 'confirmed')) {
+      idempotencyKey.value = bookingKeyFor(mentorId.value, wantedIds.value)
+      submitError.value = new Error(
+        'An earlier booking of these times was cancelled, so nothing is booked yet. Confirm again to book them now.',
+      )
+      return
+    }
+    bookings.value = result
     // Move focus to the confirmation so screen readers announce it.
     await nextTick()
     confirmation.value?.focus()
@@ -150,8 +182,8 @@ watch(() => [route.params.id, route.query.slots], load, { immediate: true })
         <ul class="summary-list-plain">
           <li v-for="booking in bookings" :key="booking.id">
             <LocalDateTime :value="booking.starts_at" :end="booking.ends_at" />
-            <span class="muted"> · {{ formatMinutes(booking.duration_minutes) }} · </span>
-            <strong>{{ bookingTotalCents(booking) === 0 ? 'Free' : formatPrice(bookingTotalCents(booking), booking.currency) }}</strong>
+            <span class="muted"> · {{ formatMinutes(booking.duration_minutes) }}</span>
+            <template v-if="bookingPriceText(booking)"> · <strong>{{ bookingPriceText(booking) }}</strong></template>
           </li>
         </ul>
         <p class="muted">Times are in your time zone, {{ timeZoneLabel(auth.timeZone) }}.</p>
