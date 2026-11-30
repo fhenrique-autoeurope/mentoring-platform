@@ -38,7 +38,8 @@ jobs:
       - name: Lint (Pint)
         run: vendor/bin/pint --test
       - name: Require a coverage driver (0 measured lines must not pass)
-        run: php -r 'exit(extension_loaded("pcov") || extension_loaded("xdebug") ? 0 : 1);'
+        run: |
+          php -r 'exit(extension_loaded("pcov") || extension_loaded("xdebug") ? 0 : 1);'
       - name: Tests with coverage gate
         run: vendor/bin/phpunit --coverage-text --coverage-clover=coverage.xml --min=80
       - uses: actions/upload-artifact@v4
