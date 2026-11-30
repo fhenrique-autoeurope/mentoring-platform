@@ -18,6 +18,19 @@ return Application::configure(basePath: dirname(__DIR__))
         // Cookie/session auth for the Vue SPA (Sanctum).
         $middleware->statefulApi();
 
+        // Trust the reverse proxy in front of the API (the Vite dev server, or
+        // nginx in a deployment) so generated URLs, such as the pagination
+        // links, use the public host the browser used instead of the internal
+        // service name. Set TRUSTED_PROXIES to the proxy addresses, or to an
+        // empty value to trust none, in production.
+        $middleware->trustProxies(
+            at: env('TRUSTED_PROXIES', '*'),
+            headers: Request::HEADER_X_FORWARDED_FOR
+                | Request::HEADER_X_FORWARDED_HOST
+                | Request::HEADER_X_FORWARDED_PORT
+                | Request::HEADER_X_FORWARDED_PROTO,
+        );
+
         $middleware->alias(['role' => EnsureUserHasRole::class]);
 
         // Guests on API routes get a 401 JSON response instead of a redirect.
