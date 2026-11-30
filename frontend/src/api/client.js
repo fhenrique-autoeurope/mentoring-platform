@@ -123,15 +123,16 @@ async function parseBody(res) {
  * - body: JSON-serialisable payload
  * - query: object turned into a query string (empty values skipped)
  * - signal: AbortSignal
+ * - headers: extra request headers (e.g. Idempotency-Key)
  * - notifyUnauthorized: set false to skip the global 401 listeners (default true)
  */
 export async function request(method, path, options = {}) {
-  const { body, query, signal, notifyUnauthorized = true, retryOnCsrf = true } = options
+  const { body, query, signal, headers: extraHeaders, notifyUnauthorized = true, retryOnCsrf = true } = options
   const verb = method.toUpperCase()
   const mutating = MUTATING.has(verb)
   if (mutating) await ensureCsrfCookie()
 
-  const headers = { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+  const headers = { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', ...extraHeaders }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   const token = readCookie('XSRF-TOKEN')
   if (mutating && token) headers['X-XSRF-TOKEN'] = token
