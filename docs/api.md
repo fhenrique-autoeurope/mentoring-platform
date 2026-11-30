@@ -105,3 +105,79 @@ Update your own account. All fields optional.
 ### Roles
 
 Mentor-only endpoints answer `403` to mentees and the other way round. Each endpoint below states its role.
+
+## Profiles (card 03)
+
+Every account has a profile from registration on (fields empty until edited). The name and time zone come from the account; change them with `PATCH /api/user`.
+
+### Profile object
+
+```json
+{
+  "user_id": 1,
+  "name": "Ana Mentor",
+  "role": "mentor",
+  "bio": "Backend developer, 10 years of PHP.",
+  "skills": ["laravel", "php", "sql"],
+  "experience_level": "senior",
+  "links": [{ "label": "GitHub", "url": "https://github.com/ana" }],
+  "avatar_url": "https://example.com/ana.png",
+  "hourly_price_cents": 4500,
+  "currency": "EUR",
+  "timezone": "Europe/Lisbon",
+  "updated_at": "2026-11-30T10:05:00Z"
+}
+```
+
+- `skills`: lowercase strings, in the order they were sent.
+- `experience_level`: `junior` | `mid` | `senior` | `lead` | `null`.
+- `hourly_price_cents`: integer minor units (`4500` = 45.00). Always `null` for mentees. `currency` is `null` for mentees.
+- **Currency is provisional:** `"EUR"` comes from config (`MARKETPLACE_CURRENCY`) until the product decision on card 21. Show prices as display-only; no payments in MVP.
+- The email is never part of a profile.
+
+### `GET /api/profile` (signed in)
+
+Your own profile, plus `missing_fields`: the empty fields, so the UI can show what is incomplete.
+
+```json
+{ "data": { "...": "Profile fields", "missing_fields": ["avatar_url", "hourly_price_cents"] } }
+```
+
+Possible values: `bio`, `skills`, `experience_level`, `links`, `avatar_url`, and `hourly_price_cents` (mentors only).
+
+### `PATCH /api/profile` and `PUT /api/profile` (signed in)
+
+- `PATCH` is **partial**: only the fields you send change.
+- `PUT` is a **full replacement**: fields you leave out are cleared.
+- `null` clears any field. For `skills` and `links`, `null` and `[]` both mean "none".
+
+```json
+{
+  "bio": "Backend developer, 10 years of PHP.",
+  "skills": ["Laravel", "PHP", "SQL"],
+  "experience_level": "senior",
+  "links": [{ "label": "GitHub", "url": "https://github.com/ana" }],
+  "avatar_url": "https://example.com/ana.png",
+  "hourly_price_cents": 4500
+}
+```
+
+| Field | Rules |
+| --- | --- |
+| `bio` | string, max 2000, nullable |
+| `skills` | JSON **array** (a list, not an object), max 20 items; each 1–50 chars, no duplicates (case-insensitive). Replaces the whole list. Nullable |
+| `experience_level` | `junior` \| `mid` \| `senior` \| `lead`, nullable |
+| `links` | JSON **array** (a list, not an object), max 5, of `{label (max 50), url (http/https, max 255)}`, no other keys. Nullable |
+| `avatar_url` | **https** URL only, max 2048, nullable. No file upload in v1 |
+| `hourly_price_cents` | **mentors only**: a JSON integer 0–1,000,000 (not `true`, `"4500"` or `4500.0`), nullable. A non-null value from a mentee → `422`; `null` is ignored |
+
+→ `200 {"data": Profile + missing_fields}`. Errors: `401`, `422`.
+
+### `GET /api/users/{id}/profile`
+
+Public profile (no `missing_fields`, no email).
+
+- Mentor profiles: visible to everyone, also signed-out visitors.
+- Mentee profiles: signed-in users only. Signed-out visitors get `404 {"message": "Profile not found."}`, exactly like an unknown id, so ids cannot be probed.
+- Read-only: never creates data.
+- Rate limit: 60 requests per IP per minute → `429`.
