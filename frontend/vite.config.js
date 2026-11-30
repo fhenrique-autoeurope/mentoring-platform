@@ -30,7 +30,7 @@ export default defineConfig({
       provider: 'v8',
       include: ['src/**'],
       exclude: ['src/**/*.spec.js', 'src/main.js'],
-      reporter: ['text-summary', 'lcov'],
+      reporter: ['text-summary', 'lcov', 'cobertura'],
       thresholds: { statements: 80, branches: 80, functions: 80, lines: 80 },
     },
   },
