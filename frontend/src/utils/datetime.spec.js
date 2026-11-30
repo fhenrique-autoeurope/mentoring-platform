@@ -7,6 +7,7 @@ import {
   isSameZonedDay,
   isValidTimeZone,
   listTimeZones,
+  localWallTimeExists,
   offsetLabel,
   parseUtc,
   resolveTimeZone,
@@ -168,6 +169,17 @@ describe('datetime-local input conversion', () => {
     expect(zonedInputToUtcIso('2027-03-28T01:30', 'Europe/Lisbon')).toBe('2027-03-28T01:30:00Z')
     // 01:30 happens twice in Lisbon on 2026-10-25: the earlier instant is used.
     expect(zonedInputToUtcIso('2026-10-25T01:30', 'Europe/Lisbon')).toBe('2026-10-25T00:30:00Z')
+  })
+
+  it('tells whether a wall-clock time exists in the zone', () => {
+    // Skipped by the spring-forward jump.
+    expect(localWallTimeExists('2027-03-28T01:30', 'Europe/Lisbon')).toBe(false)
+    expect(localWallTimeExists('2027-03-28T02:00', 'Europe/Lisbon')).toBe(true)
+    // Repeated in the autumn change, so it exists.
+    expect(localWallTimeExists('2026-10-25T01:30', 'Europe/Lisbon')).toBe(true)
+    expect(localWallTimeExists('2026-12-01T09:00', 'UTC')).toBe(true)
+    expect(localWallTimeExists('2026-02-30T09:00', 'UTC')).toBe(false)
+    expect(localWallTimeExists('not a time', 'UTC')).toBe(false)
   })
 
   it('rejects invalid input', () => {

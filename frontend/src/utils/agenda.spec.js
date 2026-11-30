@@ -108,6 +108,17 @@ describe('slot form', () => {
     expect(validateSlotForm({ ...base, end: '10:00' }, { timeZone: zone, now: NOW }).errors.end).toMatch(/after the start/)
   })
 
+  it('explains a time skipped by the DST jump instead of "end before start"', () => {
+    // Lisbon 2027-03-28 01:30 does not exist (01:00 -> 02:00).
+    const form = { date: '2027-03-28', start: '01:30', end: '03:00', nextDay: false }
+    const { errors, payload } = validateSlotForm(form, { timeZone: 'Europe/Lisbon', now: NOW })
+    expect(payload).toBeNull()
+    expect(errors.start).toMatch(/does not exist/)
+    expect(errors.end).toBeUndefined()
+    // A valid time on the same day still saves.
+    expect(validateSlotForm({ ...form, start: '02:00' }, { timeZone: 'Europe/Lisbon', now: NOW }).errors).toEqual({})
+  })
+
   it('applies the length and horizon limits from SLOT_RULES', () => {
     const short = validateSlotForm({ ...base, end: '10:10' }, { timeZone: zone, now: NOW })
     expect(short.errors.end).toBe(`A slot must be at least ${formatMinutes(SLOT_RULES.minMinutes)} long.`)

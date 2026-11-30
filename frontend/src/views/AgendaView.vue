@@ -88,8 +88,20 @@ function openEdit(slot) {
   editor.value = { mode: 'edit', slot, initial: slotToForm(slot, zone.value) }
 }
 
-function saveSlot(payload) {
-  return editor.value.mode === 'edit' ? updateSlot(editor.value.slot.id, payload) : createSlot(payload)
+async function saveSlot(payload) {
+  const target = editor.value
+  try {
+    return target.mode === 'edit' ? await updateSlot(target.slot.id, payload) : await createSlot(payload)
+  } catch (err) {
+    if (err.status === 409 || err.status === 404) {
+      // The slot was booked, started or removed meanwhile: close the form and
+      // refresh the week so the list never shows a stale open slot.
+      editor.value = null
+      await onConflict(err)
+      return null
+    }
+    throw err
+  }
 }
 
 async function onSaved(saved) {

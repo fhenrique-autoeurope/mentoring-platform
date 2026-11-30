@@ -180,6 +180,22 @@ describe('mentor agenda', () => {
     expect(wrapper.get('.alert--success').text()).toMatch(/Slot changed/)
   })
 
+  it('closes the form and refreshes when a Change gets a 409', async () => {
+    const backend = fakeBackend([
+      { id: 1, mentor_id: 4, starts_at: '2026-12-01T13:00:00Z', ends_at: '2026-12-01T14:00:00Z', duration_minutes: 60, status: 'open' },
+    ])
+    ;({ wrapper } = await mountAgenda(backend))
+    await button(wrapper, 'Change').trigger('click')
+    backend.slots[0].status = 'booked' // a mentee books it while the form is open
+    await setInputs(wrapper, { start: '14:00', end: '15:00' })
+    await wrapper.get('.slot-form form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.find('.slot-form').exists()).toBe(false)
+    expect(wrapper.get('.alert--error').text()).toContain('This slot is booked')
+    expect(wrapper.find('.slot--open').exists()).toBe(false)
+    expect(wrapper.get('.slot--booked').text()).toContain('Booked')
+  })
+
   it('removes a slot only after confirmation', async () => {
     const backend = fakeBackend([
       { id: 1, mentor_id: 4, starts_at: '2026-12-01T13:00:00Z', ends_at: '2026-12-01T14:00:00Z', duration_minutes: 60, status: 'open' },

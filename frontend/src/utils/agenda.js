@@ -3,10 +3,12 @@
 // instants only at the edges (API queries and payloads).
 
 import { SLOT_RULES, formatMinutes } from '../config/slotRules'
-import { parseUtc, toZonedInputValue, zonedInputToUtcIso } from './datetime'
+import { localWallTimeExists, parseUtc, toZonedInputValue, zonedInputToUtcIso } from './datetime'
 
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/
 const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/
+const SKIPPED_TIME =
+  'This time does not exist on that date in your time zone: the clocks go forward and skip it. Choose another time.'
 
 function pad(n) {
   return String(n).padStart(2, '0')
@@ -133,6 +135,12 @@ export function validateSlotForm(form, { timeZone, others = [], ignoreId = null,
   if (Object.keys(errors).length) return { errors, payload: null }
 
   const endDate = form.nextDay ? addDays(form.date, 1) : form.date
+  // Reject wall-clock times that the zone skips at a DST jump; otherwise the
+  // start silently moves forward and looks like "end before start".
+  if (!localWallTimeExists(`${form.date}T${form.start}`, timeZone)) errors.start = SKIPPED_TIME
+  if (!localWallTimeExists(`${endDate}T${form.end}`, timeZone)) errors.end = SKIPPED_TIME
+  if (Object.keys(errors).length) return { errors, payload: null }
+
   const startsAt = zonedInputToUtcIso(`${form.date}T${form.start}`, timeZone)
   const endsAt = zonedInputToUtcIso(`${endDate}T${form.end}`, timeZone)
   if (!startsAt) return { errors: { date: 'Choose a valid date.' }, payload: null }

@@ -56,7 +56,7 @@ async function submit() {
   form.clear()
   try {
     const saved = await props.save(payload)
-    emit('saved', saved)
+    if (saved) emit('saved', saved)
   } catch (error) {
     const fields = mapSlotApiErrors(error.errors)
     if (Object.keys(fields).length) form.set(fields)
