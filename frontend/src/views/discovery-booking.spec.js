@@ -539,6 +539,31 @@ describe('booking review and confirmation', () => {
     expect(wrapper.get('#review-title').element.closest('section').textContent).toMatch(/€22\.50|22,50\s?€/)
   })
 
+  it('shows the API total on the review and on the confirmation (hourly rate is not the price)', async () => {
+    const slot45 = { ...s1, ends_at: '2026-12-08T13:45:00Z', duration_minutes: 45, total_price_cents: 2500 }
+    const booked = [
+      { id: 7, slot_id: 1, mentor_id: 4, mentee_id: 9, starts_at: slot45.starts_at, ends_at: slot45.ends_at, duration_minutes: 45, hourly_price_cents: 3333, total_price_cents: 2500, price_cents: 3333, currency: 'EUR', status: 'confirmed' },
+    ]
+    vi.stubGlobal(
+      'fetch',
+      routes({
+        'GET /api/users/4/profile': () => json(200, { data: { ...profile, hourly_price_cents: 3333 } }),
+        'GET /api/mentors/4/slots': () => json(200, { data: [slot45], meta: page1 }),
+        'POST /api/bookings': () => json(201, { data: booked }),
+      }),
+    )
+    document.cookie = 'XSRF-TOKEN=t'
+    ;({ wrapper } = await mountAt('/users/4/book?slots=1'))
+    await until(wrapper, '#review-title')
+    const review = wrapper.get('#review-title').element.closest('section').textContent
+    expect(review).toMatch(/€25\.00|25,00\s?€/)
+    expect(review).toMatch(/€33\.33|33,33\s?€/)
+    await button(wrapper, 'Confirm booking').trigger('click')
+    await until(wrapper, '.alert--success')
+    expect(wrapper.get('.alert--success').text()).toMatch(/€25\.00|25,00\s?€/)
+    expect(wrapper.get('.alert--success').text()).not.toMatch(/33[.,]33/)
+  })
+
   it('shows a free booking as Free and a retryable load error', async () => {
     let fail = true
     vi.stubGlobal(

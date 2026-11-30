@@ -9,7 +9,7 @@ import LoadingState from '../components/LoadingState.vue'
 import LocalDateTime from '../components/LocalDateTime.vue'
 import { formatMinutes } from '../config/slotRules'
 import { useAuthStore } from '../stores/auth'
-import { bookingPrice, checkSelection } from '../utils/booking'
+import { bookingPrice, bookingTotalCents, checkSelection } from '../utils/booking'
 import { timeZoneLabel } from '../utils/datetime'
 import { formatPrice } from '../utils/money'
 
@@ -51,7 +51,7 @@ const priceText = computed(() => price.value.text)
 const bookedTotal = computed(() => {
   const list = bookings.value ?? []
   if (!list.length || new Set(list.map((b) => b.currency)).size !== 1) return ''
-  const cents = list.reduce((sum, b) => sum + (b.price_cents ?? 0), 0)
+  const cents = list.reduce((sum, b) => sum + bookingTotalCents(b), 0)
   return cents === 0 ? 'Free' : formatPrice(cents, list[0].currency)
 })
 
@@ -151,7 +151,7 @@ watch(() => [route.params.id, route.query.slots], load, { immediate: true })
           <li v-for="booking in bookings" :key="booking.id">
             <LocalDateTime :value="booking.starts_at" :end="booking.ends_at" />
             <span class="muted"> · {{ formatMinutes(booking.duration_minutes) }} · </span>
-            <strong>{{ booking.price_cents === 0 ? 'Free' : formatPrice(booking.price_cents, booking.currency) }}</strong>
+            <strong>{{ bookingTotalCents(booking) === 0 ? 'Free' : formatPrice(bookingTotalCents(booking), booking.currency) }}</strong>
           </li>
         </ul>
         <p class="muted">Times are in your time zone, {{ timeZoneLabel(auth.timeZone) }}.</p>
