@@ -68,6 +68,7 @@ jobs:
           file: backend/coverage-cobertura.xml
           language: PHP
           label: backend
+          fail-on-error: false # TEMPORARY until Code Quality is enabled in repo settings
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
@@ -102,6 +103,7 @@ jobs:
           file: frontend/coverage/cobertura-coverage.xml
           language: JavaScript
           label: frontend
+          fail-on-error: false # TEMPORARY until Code Quality is enabled in repo settings
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
