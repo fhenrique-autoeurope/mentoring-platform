@@ -31,6 +31,12 @@ describe('safeRedirect', () => {
     }
   })
 
+  it('rejects dot segments that normalise to a protocol-relative URL', () => {
+    for (const value of ['/..//evil.com', '/.//evil.com', '/a/..//evil.com', '/%2e%2e//evil.com', '/./..//evil.com/x?y#z']) {
+      expect(safeRedirect(value), value).toBeNull()
+    }
+  })
+
   it('only returns values that stay on the app origin when resolved', () => {
     for (const value of ['/profile', '/users/3?tab=slots#top', '/a/../b', '/%2F%2Fevil.com']) {
       const result = safeRedirect(value)
