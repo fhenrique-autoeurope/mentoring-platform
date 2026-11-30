@@ -36,7 +36,8 @@ class MentorSearchController extends Controller
             ],
             // Mentors bookable from now on, without any filter: 0 means "nobody is
             // available yet", > 0 with no results means "nothing matches the filters".
-            'available_mentors_total' => $search->countAvailableMentors(),
+            // Without filters the result total is that same number: skip the extra query.
+            'available_mentors_total' => $request->hasFilters() ? $search->countAvailableMentors() : $mentors->total(),
         ]);
     }
 }
