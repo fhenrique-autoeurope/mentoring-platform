@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import FormField from '../components/FormField.vue'
 import ErrorSummary from '../components/ErrorSummary.vue'
@@ -20,6 +20,12 @@ const form = useFormErrors(['email', 'password'])
 const summary = ref(null)
 
 const sessionExpired = route.query.expired === '1'
+
+// Pass the post-login target on to sign-up only when it is a safe in-app path.
+const registerLink = computed(() => {
+  const redirect = safeRedirect(route.query.redirect)
+  return { name: 'register', query: redirect ? { redirect } : {} }
+})
 
 async function submit() {
   const clientErrors = validateLogin({ email: email.value, password: password.value })
@@ -94,9 +100,7 @@ async function submit() {
 
     <p>
       New here?
-      <RouterLink :to="{ name: 'register', query: route.query.redirect ? { redirect: route.query.redirect } : {} }">
-        Create an account
-      </RouterLink>
+      <RouterLink :to="registerLink">Create an account</RouterLink>
     </p>
   </section>
 </template>

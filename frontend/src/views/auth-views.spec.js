@@ -83,6 +83,27 @@ describe('login and register screens', () => {
     expect(wrapper.text()).toContain('Find a mentor')
   })
 
+  it('forwards only a safe redirect to the sign-up link', async () => {
+    const signUpHref = async () => {
+      await vi.waitFor(() => expect(wrapper.find('main').find('a[href^="/register"]').exists()).toBe(true))
+      return wrapper.get('main').get('a[href^="/register"]').attributes('href')
+    }
+    ;({ wrapper } = await mountAt('/login?redirect=/profile'))
+    expect(await signUpHref()).toBe('/register?redirect=/profile')
+    wrapper.unmount()
+    for (const bad of ['https://evil.example', '//evil.example', '/\t/evil.example', '/\\evil.example']) {
+      ;({ wrapper } = await mountAt(`/login?redirect=${encodeURIComponent(bad)}`))
+      expect(await signUpHref(), JSON.stringify(bad)).toBe('/register')
+      wrapper.unmount()
+    }
+    wrapper = null
+  })
+
+  it('register limits the name field to 100 characters', async () => {
+    ;({ wrapper } = await mountAt('/register'))
+    expect(wrapper.get('#name').attributes('maxlength')).toBe('100')
+  })
+
   it('login ignores an external redirect', async () => {
     let router
     ;({ wrapper, router } = await mountAt('/login?redirect=https://evil.example'))

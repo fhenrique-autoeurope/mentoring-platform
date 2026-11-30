@@ -57,6 +57,11 @@ describe('validation', () => {
     expect(validateRegistration({ ...valid, timezone: 'Asia/Calcutta' }, { isValidTimeZone })).toEqual({})
   })
 
+  it('limits the name to 100 characters, like the API', () => {
+    expect(validateRegistration({ ...valid, name: 'a'.repeat(100) }).name).toBeUndefined()
+    expect(validateRegistration({ ...valid, name: 'a'.repeat(101) }).name).toBe('Name must be 100 characters or fewer.')
+  })
+
   it('treats a whitespace-only name as missing', () => {
     expect(validateRegistration({ ...valid, name: '   ' }).name).toBe('Enter your name.')
   })

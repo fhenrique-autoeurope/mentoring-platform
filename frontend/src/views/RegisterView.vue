@@ -6,7 +6,7 @@ import ErrorSummary from '../components/ErrorSummary.vue'
 import TimeZoneSelect from '../components/TimeZoneSelect.vue'
 import { useAuthStore } from '../stores/auth'
 import { useFormErrors } from '../composables/useFormErrors'
-import { validateRegistration, PASSWORD_MIN_LENGTH, PASSWORD_MAX_BYTES } from '../utils/validation'
+import { validateRegistration, NAME_MAX_LENGTH, PASSWORD_MIN_LENGTH, PASSWORD_MAX_BYTES } from '../utils/validation'
 import { browserTimeZone, isValidTimeZone, timeZoneLabel } from '../utils/datetime'
 
 const FIELDS = ['role', 'name', 'email', 'password', 'password_confirmation', 'timezone']
@@ -115,7 +115,14 @@ async function createAccount() {
       </fieldset>
 
       <FormField id="name" label="Full name" :error="form.errors.name" required v-slot="{ attrs }">
-        <input v-bind="attrs" v-model="values.name" type="text" autocomplete="name" @input="form.clearField('name')" />
+        <input
+          v-bind="attrs"
+          v-model="values.name"
+          type="text"
+          autocomplete="name"
+          :maxlength="NAME_MAX_LENGTH"
+          @input="form.clearField('name')"
+        />
       </FormField>
 
       <FormField id="email" label="Email" :error="form.errors.email" required v-slot="{ attrs }">

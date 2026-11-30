@@ -5,6 +5,8 @@ export const PASSWORD_MIN_LENGTH = 8
 /** bcrypt uses only the first 72 bytes; the API rejects longer passwords. */
 export const PASSWORD_MAX_BYTES = 72
 export const ROLES = ['mentor', 'mentee']
+/** Same limit as the API (users.name max:100). */
+export const NAME_MAX_LENGTH = 100
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -28,7 +30,7 @@ export function validateRegistration(values, { isValidTimeZone = () => true } = 
   const errors = {}
   const name = String(values.name ?? '').trim()
   if (!name) errors.name = 'Enter your name.'
-  else if (name.length > 255) errors.name = 'Name must be 255 characters or fewer.'
+  else if (name.length > NAME_MAX_LENGTH) errors.name = `Name must be ${NAME_MAX_LENGTH} characters or fewer.`
 
   if (!String(values.email ?? '').trim()) errors.email = 'Enter your email address.'
   else if (!isEmail(values.email)) errors.email = 'Enter an email address like name@example.com.'
