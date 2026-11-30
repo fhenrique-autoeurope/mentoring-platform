@@ -26,6 +26,8 @@ jobs:
           php-version: '8.4'
           coverage: pcov
           tools: composer:v2
+      - name: Legacy time zone names (Asia/Calcutta, US/Eastern) live in tzdata-legacy on Ubuntu 24.04
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq tzdata-legacy
       - id: composer-cache
         run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
