@@ -4,7 +4,8 @@ import { createMemoryHistory } from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.vue'
 import { createAppRouter } from '../router'
-import { createBookings, newIdempotencyKey } from '../api/mentors'
+import { bookingKeyFor, clearBookingKeys, createBookings, newIdempotencyKey } from '../api/mentors'
+import { useAuthStore } from '../stores/auth'
 
 function json(status, body) {
   return new Response(body === undefined ? null : JSON.stringify(body), {
@@ -64,6 +65,7 @@ const button = (wrapper, text) => wrapper.findAll('button').find((b) => b.text()
 
 let wrapper
 beforeEach(() => {
+  sessionStorage.clear()
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
 })
 afterEach(() => {
@@ -345,8 +347,8 @@ describe('booking review and confirmation', () => {
 
   it('shows mentor, times in the mentee zone, length and price, then confirms with an Idempotency-Key', async () => {
     const booked = [
-      { id: 50, slot_id: 1, mentor_id: 4, mentee_id: 9, starts_at: s1.starts_at, ends_at: s1.ends_at, duration_minutes: 60, price_cents: 4500, currency: 'BRL', status: 'confirmed' },
-      { id: 51, slot_id: 2, mentor_id: 4, mentee_id: 9, starts_at: s2.starts_at, ends_at: s2.ends_at, duration_minutes: 60, price_cents: 4500, currency: 'BRL', status: 'confirmed' },
+      { id: 50, slot_id: 1, mentor_id: 4, mentee_id: 9, starts_at: s1.starts_at, ends_at: s1.ends_at, duration_minutes: 60, hourly_price_cents: 4500, total_price_cents: 4500, price_cents: 4500, currency: 'EUR', status: 'confirmed' },
+      { id: 51, slot_id: 2, mentor_id: 4, mentee_id: 9, starts_at: s2.starts_at, ends_at: s2.ends_at, duration_minutes: 60, hourly_price_cents: 4500, total_price_cents: 4500, price_cents: 4500, currency: 'EUR', status: 'confirmed' },
     ]
     const fetchMock = routes({ 'POST /api/bookings': () => json(201, { data: booked }) })
     vi.stubGlobal('fetch', fetchMock)
@@ -372,7 +374,7 @@ describe('booking review and confirmation', () => {
     expect(post[1].headers['Idempotency-Key']).toMatch(/\S{8,}/)
     expect(wrapper.text()).toContain('Your session is booked')
     expect(document.activeElement).toBe(wrapper.get('.alert--success').element)
-    expect(wrapper.text()).toMatch(/BRL\s?90\.00|R\$\s?90[.,]00/)
+    expect(wrapper.text()).toMatch(/€90\.00|90,00\s?€/)
     const next = wrapper.findAll('a').find((a) => a.text() === 'View my sessions')
     expect(next.attributes('href')).toBe('/sessions')
   })
@@ -388,9 +390,10 @@ describe('booking review and confirmation', () => {
     await until(wrapper, '#review-title')
     await button(wrapper, 'Confirm booking').trigger('click')
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('profile-public'))
-    expect(router.currentRoute.value.query.unavailable).toBe('1')
     await until(wrapper, '.slot-choice')
     expect(wrapper.text()).toContain('That time is no longer available')
+    // The flag is taken out of the URL, so a reload does not show the notice again.
+    expect(router.currentRoute.value.query.unavailable).toBeUndefined()
   })
 
   it('goes back to the choices before confirming when a chosen slot is already gone', async () => {
@@ -398,7 +401,8 @@ describe('booking review and confirmation', () => {
     let router
     ;({ wrapper, router } = await mountAt('/users/4/book?slots=1,99'))
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('profile-public'))
-    expect(router.currentRoute.value.query.unavailable).toBe('1')
+    await until(wrapper, '.alert--warning')
+    expect(wrapper.text()).toContain('That time is no longer available')
   })
 
   it('goes back to the profile when no slot is given, or the profile is not a mentor', async () => {
@@ -427,7 +431,7 @@ describe('booking review and confirmation', () => {
   it('keeps the review and shows the message on other errors, and can retry with the same key', async () => {
     let calls = 0
     const fetchMock = routes({
-      'POST /api/bookings': () => (++calls === 1 ? json(422, { message: 'Over 3 hours.', errors: {} }) : json(201, { data: [] })),
+      'POST /api/bookings': () => (++calls === 1 ? json(422, { message: 'Over 3 hours.', errors: {} }) : json(201, { data: bookedFor(s1) })),
     })
     vi.stubGlobal('fetch', fetchMock)
     document.cookie = 'XSRF-TOKEN=t'
@@ -444,6 +448,188 @@ describe('booking review and confirmation', () => {
       .map(([, i]) => i.headers['Idempotency-Key'])
     expect(keys).toHaveLength(2)
     expect(keys[0]).toBe(keys[1])
+  })
+
+  const bookedFor = (slot) => [
+    { id: 90, slot_id: slot.id, mentor_id: 4, mentee_id: 9, starts_at: slot.starts_at, ends_at: slot.ends_at, duration_minutes: slot.duration_minutes, price_cents: 4500, currency: 'EUR', status: 'confirmed' },
+  ]
+
+  it('reloads the slots and uses a new key when ?slots= changes under the same component', async () => {
+    const fetchMock = routes({ 'POST /api/bookings': () => json(201, { data: bookedFor(s2) }) })
+    vi.stubGlobal('fetch', fetchMock)
+    document.cookie = 'XSRF-TOKEN=t'
+    let router
+    ;({ wrapper, router } = await mountAt('/users/4/book?slots=1'))
+    await until(wrapper, '#review-title')
+    expect(wrapper.findAll('.summary-list-plain time')[0].attributes('datetime')).toBe(s1.starts_at)
+    const firstKey = sessionStorage.getItem('booking-key:4:1')
+    expect(firstKey).toBeTruthy()
+    await router.push('/users/4/book?slots=2')
+    await vi.waitFor(() =>
+      expect(wrapper.findAll('.summary-list-plain time')[0].attributes('datetime')).toBe(s2.starts_at),
+    )
+    await button(wrapper, 'Confirm booking').trigger('click')
+    await until(wrapper, '.alert--success')
+    const post = fetchMock.mock.calls.find(([, i]) => i?.method === 'POST' && String(i.body).includes('slot_ids'))
+    expect(JSON.parse(post[1].body)).toEqual({ slot_ids: [2] })
+    // A different slot set gets its own key, and the key is forgotten once booked.
+    expect(post[1].headers['Idempotency-Key']).not.toBe(firstKey)
+    expect(sessionStorage.getItem('booking-key:4:2')).toBeNull()
+  })
+
+  it('reuses the key when the mentee comes back after a lost response, and forgets it once booked', async () => {
+    let attempt = 0
+    const fetchMock = routes({
+      'POST /api/bookings': () => {
+        if (++attempt === 1) throw new TypeError('network down')
+        return json(201, { data: bookedFor(s1) })
+      },
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    document.cookie = 'XSRF-TOKEN=t'
+    ;({ wrapper } = await mountAt('/users/4/book?slots=1'))
+    await until(wrapper, '#review-title')
+    await button(wrapper, 'Confirm booking').trigger('click')
+    await until(wrapper, '.alert--error')
+    wrapper.unmount()
+    ;({ wrapper } = await mountAt('/users/4/book?slots=1'))
+    await until(wrapper, '#review-title')
+    await button(wrapper, 'Confirm booking').trigger('click')
+    await until(wrapper, '.alert--success')
+    const keys = fetchMock.mock.calls
+      .filter(([, i]) => i?.method === 'POST' && String(i.body).includes('slot_ids'))
+      .map(([, i]) => i.headers['Idempotency-Key'])
+    expect(keys).toHaveLength(2)
+    expect(keys[0]).toBe(keys[1])
+    expect(sessionStorage.getItem('booking-key:4:1')).toBeNull()
+  })
+
+  it('forgets the key after a real 409, so a later attempt starts clean', async () => {
+    vi.stubGlobal('fetch', routes({ 'POST /api/bookings': () => json(409, { message: 'taken' }) }))
+    document.cookie = 'XSRF-TOKEN=t'
+    let router
+    ;({ wrapper, router } = await mountAt('/users/4/book?slots=1'))
+    await until(wrapper, '#review-title')
+    expect(sessionStorage.getItem('booking-key:4:1')).toBeTruthy()
+    await button(wrapper, 'Confirm booking').trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('profile-public'))
+    expect(sessionStorage.getItem('booking-key:4:1')).toBeNull()
+  })
+
+  it('finds a chosen slot even when it is far down a long list (no page cap)', async () => {
+    const far = { ...s1, id: 99 }
+    const fetchMock = routes({
+      'GET /api/mentors/4/slots': (url) => {
+        const page = Number(new URL(url, 'http://x').searchParams.get('page') ?? 1)
+        const data = page === 12 ? [far] : [{ ...s2, id: 1000 + page }]
+        return json(200, { data, meta: { current_page: page, last_page: 12 } })
+      },
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    ;({ wrapper } = await mountAt('/users/4/book?slots=99'))
+    await until(wrapper, '#review-title')
+    const pages = fetchMock.mock.calls.filter(([u]) => String(u).includes('/slots')).length
+    expect(pages).toBe(12)
+  })
+
+  it('shows a 30 minute slot priced pro rata and sums per-slot rounding for several slots', async () => {
+    const half = { ...s1, ends_at: '2026-12-08T13:30:00Z', duration_minutes: 30 }
+    vi.stubGlobal('fetch', routes({ 'GET /api/mentors/4/slots': () => json(200, { data: [half], meta: page1 }) }))
+    ;({ wrapper } = await mountAt('/users/4/book?slots=1'))
+    await until(wrapper, '#review-title')
+    expect(wrapper.get('#review-title').element.closest('section').textContent).toMatch(/€22\.50|22,50\s?€/)
+  })
+
+  it('shows the API total on the review and on the confirmation (hourly rate is not the price)', async () => {
+    const slot45 = { ...s1, ends_at: '2026-12-08T13:45:00Z', duration_minutes: 45, total_price_cents: 2500 }
+    const booked = [
+      { id: 7, slot_id: 1, mentor_id: 4, mentee_id: 9, starts_at: slot45.starts_at, ends_at: slot45.ends_at, duration_minutes: 45, hourly_price_cents: 3333, total_price_cents: 2500, price_cents: 3333, currency: 'EUR', status: 'confirmed' },
+    ]
+    vi.stubGlobal(
+      'fetch',
+      routes({
+        'GET /api/users/4/profile': () => json(200, { data: { ...profile, hourly_price_cents: 3333 } }),
+        'GET /api/mentors/4/slots': () => json(200, { data: [slot45], meta: page1 }),
+        'POST /api/bookings': () => json(201, { data: booked }),
+      }),
+    )
+    document.cookie = 'XSRF-TOKEN=t'
+    ;({ wrapper } = await mountAt('/users/4/book?slots=1'))
+    await until(wrapper, '#review-title')
+    const review = wrapper.get('#review-title').element.closest('section').textContent
+    expect(review).toMatch(/€25\.00|25,00\s?€/)
+    expect(review).toMatch(/€33\.33|33,33\s?€/)
+    await button(wrapper, 'Confirm booking').trigger('click')
+    await until(wrapper, '.alert--success')
+    expect(wrapper.get('.alert--success').text()).toMatch(/€25\.00|25,00\s?€/)
+    expect(wrapper.get('.alert--success').text()).not.toMatch(/33[.,]33/)
+  })
+
+  it('does not treat a replayed cancelled booking as booked, and books again with a new key', async () => {
+    let calls = 0
+    const cancelled = { ...bookedFor(s1)[0], status: 'cancelled', cancelled_at: '2026-12-01T00:00:00Z' }
+    const fetchMock = routes({
+      'POST /api/bookings': () => (++calls === 1 ? json(201, { data: [cancelled] }) : json(201, { data: bookedFor(s1) })),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    document.cookie = 'XSRF-TOKEN=t'
+    sessionStorage.setItem('booking-key:4:1', 'stale-key')
+    ;({ wrapper } = await mountAt('/users/4/book?slots=1'))
+    await until(wrapper, '#review-title')
+    await button(wrapper, 'Confirm booking').trigger('click')
+    const alert = await until(wrapper, '.alert--error')
+    expect(alert.text()).toContain('cancelled')
+    expect(wrapper.find('.alert--success').exists()).toBe(false)
+    await button(wrapper, 'Confirm booking').trigger('click')
+    await until(wrapper, '.alert--success')
+    const keys = fetchMock.mock.calls
+      .filter(([, i]) => i?.method === 'POST' && String(i.body).includes('slot_ids'))
+      .map(([, i]) => i.headers['Idempotency-Key'])
+    expect(keys[0]).toBe('stale-key')
+    expect(keys[1]).not.toBe('stale-key')
+  })
+
+  it('shows no price (and never the hourly rate) when the booking has no total', async () => {
+    const noTotal = [{ ...bookedFor(s1)[0], total_price_cents: undefined, hourly_price_cents: 3333, price_cents: 3333 }]
+    vi.stubGlobal('fetch', routes({ 'POST /api/bookings': () => json(201, { data: noTotal }) }))
+    document.cookie = 'XSRF-TOKEN=t'
+    ;({ wrapper } = await mountAt('/users/4/book?slots=1'))
+    await until(wrapper, '#review-title')
+    await button(wrapper, 'Confirm booking').trigger('click')
+    const ok = await until(wrapper, '.alert--success')
+    expect(ok.text()).toContain('Booking confirmed')
+    expect(wrapper.text()).not.toMatch(/33[.,]33/)
+    expect(wrapper.text()).not.toContain('Price:')
+  })
+
+  it('ignores a late answer of an older load when the slots changed meanwhile', async () => {
+    let releaseOld
+    const old = new Promise((resolve) => {
+      releaseOld = resolve
+    })
+    const fetchMock = routes({
+      'GET /api/mentors/4/slots': async (url) => {
+        // The first review (slot 1) is slow; the second (slot 2) is fast.
+        if (!fetchMock.firstSeen) {
+          fetchMock.firstSeen = true
+          await old
+          return json(200, { data: [s1], meta: page1 })
+        }
+        return json(200, { data: [s2], meta: page1 })
+      },
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    let router
+    ;({ wrapper, router } = await mountAt('/users/4/book?slots=1'))
+    await router.push('/users/4/book?slots=2')
+    await until(wrapper, '#review-title')
+    releaseOld()
+    await flushPromises()
+    const times = wrapper.findAll('.summary-list-plain time')
+    expect(times).toHaveLength(1)
+    expect(times[0].attributes('datetime')).toBe(s2.starts_at)
+    expect(sessionStorage.getItem('booking-key:4:1')).toBeNull()
+    expect(sessionStorage.getItem('booking-key:4:2')).toBeTruthy()
   })
 
   it('shows a free booking as Free and a retryable load error', async () => {
@@ -469,6 +655,30 @@ describe('booking review and confirmation', () => {
     ;({ wrapper, router } = await mountAt('/users/4/book?slots=1'))
     expect(router.currentRoute.value.name).toBe('login')
     expect(router.currentRoute.value.query.redirect).toBe('/users/4/book?slots=1')
+  })
+})
+
+describe('stored booking keys', () => {
+  it('are cleared by clearBookingKeys, on logout and when the session is cleared', async () => {
+    bookingKeyFor(4, [1, 2])
+    bookingKeyFor(5, [3])
+    sessionStorage.setItem('other', 'keep')
+    clearBookingKeys()
+    expect(Object.keys(sessionStorage)).toEqual(['other'])
+
+    setActivePinia(createPinia())
+    const auth = useAuthStore()
+    auth.user = mentee
+    bookingKeyFor(4, [1])
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 204 })))
+    document.cookie = 'XSRF-TOKEN=t'
+    await auth.logout()
+    expect(sessionStorage.getItem('booking-key:4:1')).toBeNull()
+
+    bookingKeyFor(4, [1])
+    auth.clear()
+    expect(sessionStorage.getItem('booking-key:4:1')).toBeNull()
+    expect(sessionStorage.getItem('other')).toBe('keep')
   })
 })
 

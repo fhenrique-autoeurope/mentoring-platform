@@ -1,7 +1,12 @@
 import { BOOKING_RULES } from '../config/bookingRules'
 import { formatMinutes } from '../config/slotRules'
 import { zonedInputToUtcIso, parseUtc } from './datetime'
-import { inputToCents } from './money'
+import { formatPrice, inputToCents } from './money'
+
+/** The API accepts hourly prices from 0 to 1,000,000 cents. */
+export const MAX_PRICE_CENTS = 1_000_000
+/** Longest search window we send, in days. The API allows 366; 365 keeps clear of the DST edge. */
+export const MAX_WINDOW_DAYS = 365
 
 /**
  * Check a set of selected slots against the booking rules: slots must be
@@ -39,10 +44,50 @@ export function sessionPriceCents(hourlyCents, minutes) {
   return Math.round((Number(hourlyCents) * minutes) / 60)
 }
 
+/**
+ * Price of several slots: each slot is priced pro rata and rounded to a whole
+ * cent, then summed (so 3 x 20 min at 10.00 is 3 x 3.33, as the API prices
+ * each slot as its own booking). null when there is no price.
+ */
+export function slotsPriceCents(hourlyCents, slots) {
+  if (hourlyCents === null || hourlyCents === undefined || !Number.isFinite(Number(hourlyCents))) return null
+  return slots.reduce((sum, slot) => sum + sessionPriceCents(hourlyCents, Number(slot.duration_minutes) || 0), 0)
+}
+
+/**
+ * What one booking costs, as the API says: `total_price_cents`. Returns null
+ * when it is missing: `price_cents` is the HOURLY rate, so it is never a
+ * fallback (showing it would be a wrong price).
+ */
+export function bookingTotalCents(booking) {
+  return Number.isInteger(booking?.total_price_cents) ? booking.total_price_cents : null
+}
+
+/**
+ * THE place where the price shown before booking is decided (picker and
+ * review both call it). Uses `total_price_cents` from each slot when the API
+ * sends it (nothing is computed here, the totals are only added up, as each
+ * slot is its own booking). Until the API sends it, it falls back to pro rata
+ * from the hourly price: remove the fallback then.
+ * Returns {cents, text, fromApi}: text is '' without a price, 'Free' for 0.
+ */
+export function bookingPrice(hourlyCents, currency, slots) {
+  const fromApi = slots.length > 0 && slots.every((slot) => Number.isInteger(slot.total_price_cents))
+  const cents = fromApi
+    ? slots.reduce((sum, slot) => sum + slot.total_price_cents, 0)
+    : slotsPriceCents(hourlyCents, slots)
+  if (cents === null) return { cents: null, text: '', fromApi: false }
+  return { cents, text: cents === 0 ? 'Free' : formatPrice(cents, currency), fromApi }
+}
+
 /** "2026-12-31" plus 1 day is "2027-01-01". */
 export function addDays(dateText, days) {
   const [y, m, d] = dateText.split('-').map(Number)
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10)
+}
+
+function daysBetween(a, b) {
+  return Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000)
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
@@ -107,6 +152,11 @@ export function buildSearchParams(filters, { timeZone, page = 1, perPage = 12 } 
   else if (min !== null) params.min_price_cents = min
   if (Number.isNaN(max)) errors.max = 'Enter an amount such as 20 or 45.50.'
   else if (max !== null) params.max_price_cents = max
+  for (const [field, cents] of [['min', min], ['max', max]]) {
+    if (!errors[field] && cents !== null && cents > MAX_PRICE_CENTS) {
+      errors[field] = `Enter an amount up to ${MAX_PRICE_CENTS / 100}.`
+    }
+  }
   if (!errors.min && !errors.max && min !== null && max !== null && max < min) {
     errors.max = 'The highest price must be at least the lowest price.'
   }
@@ -116,6 +166,9 @@ export function buildSearchParams(filters, { timeZone, page = 1, perPage = 12 } 
   if (from && !isRealDate(from)) errors.from = 'Enter a valid date.'
   if (to && !isRealDate(to)) errors.to = 'Enter a valid date.'
   if (!errors.from && !errors.to && from && to && to < from) errors.to = 'The last day must not be before the first day.'
+  if (!errors.from && !errors.to && from && to && daysBetween(from, to) + 1 > MAX_WINDOW_DAYS) {
+    errors.to = `Choose at most ${MAX_WINDOW_DAYS} days.`
+  }
   if (from && !errors.from) params.from = zonedInputToUtcIso(`${from}T00:00`, timeZone)
   if (to && !errors.to) params.to = zonedInputToUtcIso(`${addDays(to, 1)}T00:00`, timeZone)
 
