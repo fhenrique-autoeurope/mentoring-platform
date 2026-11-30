@@ -6,6 +6,7 @@ import {
   filtersFromQuery,
   filtersToQuery,
   bookingPrice,
+  bookingTotalCents,
   parseSkills,
   sessionPriceCents,
   slotsPriceCents,
@@ -77,14 +78,41 @@ describe('slotsPriceCents and bookingPrice', () => {
 
   it('returns no price without an hourly price', () => {
     expect(slotsPriceCents(null, [twenty(1)])).toBeNull()
-    expect(bookingPrice(null, 'EUR', [twenty(1)])).toEqual({ cents: null, text: '' })
+    expect(bookingPrice(null, 'EUR', [twenty(1)])).toEqual({ cents: null, text: '', fromApi: false })
   })
 
   it('gives the cents and the text, with Free for zero', () => {
     const { cents, text } = bookingPrice(4500, 'EUR', [{ duration_minutes: 60 }])
     expect(cents).toBe(4500)
     expect(text).toMatch(/€45\.00|45,00\s?€/)
-    expect(bookingPrice(0, 'EUR', [{ duration_minutes: 60 }])).toEqual({ cents: 0, text: 'Free' })
+    expect(bookingPrice(0, 'EUR', [{ duration_minutes: 60 }])).toMatchObject({ cents: 0, text: 'Free' })
+  })
+})
+
+describe('API-provided totals', () => {
+  it('adds up total_price_cents from the slots and computes nothing', () => {
+    // 45 min at 33.33/h is 25.00 by the API; a client pro rata would give 2499.75 -> 2500 too,
+    // so use values that differ from any local computation to prove they are read as sent.
+    const slots = [{ duration_minutes: 45, total_price_cents: 2500 }, { duration_minutes: 45, total_price_cents: 2501 }]
+    const result = bookingPrice(3333, 'EUR', slots)
+    expect(result.cents).toBe(5001)
+    expect(result.fromApi).toBe(true)
+  })
+
+  it('uses the API total of 0 as Free', () => {
+    expect(bookingPrice(0, 'EUR', [{ duration_minutes: 60, total_price_cents: 0 }]).text).toBe('Free')
+  })
+
+  it('falls back to pro rata when some slot has no total', () => {
+    const result = bookingPrice(4500, 'EUR', [{ duration_minutes: 60, total_price_cents: 4500 }, { duration_minutes: 30 }])
+    expect(result.cents).toBe(6750)
+    expect(result.fromApi).toBe(false)
+  })
+
+  it('reads the booking total, with the old field as fallback', () => {
+    expect(bookingTotalCents({ total_price_cents: 2500, price_cents: 3333 })).toBe(2500)
+    expect(bookingTotalCents({ price_cents: 3333 })).toBe(3333)
+    expect(bookingTotalCents(null)).toBe(0)
   })
 })
 

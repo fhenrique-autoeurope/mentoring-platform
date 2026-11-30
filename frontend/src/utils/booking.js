@@ -55,16 +55,29 @@ export function slotsPriceCents(hourlyCents, slots) {
 }
 
 /**
+ * What one booking costs, as the API says: `total_price_cents` (pro rata,
+ * computed by the backend), falling back to the old `price_cents` field only
+ * for responses from a backend that predates it.
+ */
+export function bookingTotalCents(booking) {
+  return booking?.total_price_cents ?? booking?.price_cents ?? 0
+}
+
+/**
  * THE place where the price shown before booking is decided (picker and
- * review both call it). Today it is computed here from the hourly price;
- * when the API returns the total (provisional rule: pro rata, computed by the
- * backend), change only this function to read that value.
- * Returns {cents, text}: text is '' without a price, 'Free' for 0.
+ * review both call it). Uses `total_price_cents` from each slot when the API
+ * sends it (nothing is computed here, the totals are only added up, as each
+ * slot is its own booking). Until the API sends it, it falls back to pro rata
+ * from the hourly price: remove the fallback then.
+ * Returns {cents, text, fromApi}: text is '' without a price, 'Free' for 0.
  */
 export function bookingPrice(hourlyCents, currency, slots) {
-  const cents = slotsPriceCents(hourlyCents, slots)
-  if (cents === null) return { cents: null, text: '' }
-  return { cents, text: cents === 0 ? 'Free' : formatPrice(cents, currency) }
+  const fromApi = slots.length > 0 && slots.every((slot) => Number.isInteger(slot.total_price_cents))
+  const cents = fromApi
+    ? slots.reduce((sum, slot) => sum + slot.total_price_cents, 0)
+    : slotsPriceCents(hourlyCents, slots)
+  if (cents === null) return { cents: null, text: '', fromApi: false }
+  return { cents, text: cents === 0 ? 'Free' : formatPrice(cents, currency), fromApi }
 }
 
 /** "2026-12-31" plus 1 day is "2027-01-01". */
