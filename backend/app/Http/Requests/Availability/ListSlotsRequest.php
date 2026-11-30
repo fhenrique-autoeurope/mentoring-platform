@@ -55,4 +55,14 @@ class ListSlotsRequest extends FormRequest
     {
         return (int) $this->input('per_page', 50);
     }
+
+    /**
+     * Field names as they appear in error messages.
+     *
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return ['from' => 'window start', 'to' => 'window end'];
+    }
 }

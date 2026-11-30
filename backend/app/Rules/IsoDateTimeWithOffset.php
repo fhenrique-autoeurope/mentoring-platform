@@ -36,9 +36,4 @@ class IsoDateTimeWithOffset implements ValidationRule
             $fail('The :attribute is not a valid date-time.');
         }
     }
-
-    public static function toUtc(string $value): Carbon
-    {
-        return Carbon::parse($value)->utc();
-    }
 }

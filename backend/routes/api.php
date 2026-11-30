@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\Availability\MentorSlotsController;
 use App\Http\Controllers\Api\Availability\MySlotsController;
 use App\Http\Controllers\Api\Profile\MyProfileController;
 use App\Http\Controllers\Api\Profile\PublicProfileController;
+use App\Http\Controllers\Api\Search\MentorSearchController;
 use Illuminate\Support\Facades\Route;
 
 // API contract: docs/api.md
@@ -39,3 +40,6 @@ Route::get('/users/{id}/profile', [PublicProfileController::class, 'show'])
 // A mentor's open, upcoming slots, public (card 04)
 Route::get('/mentors/{mentor}/slots', [MentorSlotsController::class, 'index'])
     ->whereNumber('mentor')->middleware('throttle:public');
+
+// Search bookable mentors and their open slots, public (card 05)
+Route::get('/mentors', MentorSearchController::class)->middleware('throttle:public');

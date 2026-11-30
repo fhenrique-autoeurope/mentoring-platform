@@ -260,3 +260,57 @@ Move or resize. Send `starts_at`, `ends_at` or both. `status` cannot be set (`42
 ### `GET /api/mentors/{id}/slots` (public)
 
 A mentor's bookable slots: only `open` slots that have not started, earliest first. Same `from`, `to`, `per_page`, `page` query as above. Paginated like `/api/me/slots`. Not a mentor or unknown id: `404`. Rate limit: 60 requests per IP per minute → `429`.
+
+## Mentor search (card 05)
+
+### `GET /api/mentors` (public)
+
+Finds **bookable** mentors: role mentor, hourly price set, and at least one `open` slot that starts in the window and in the future. Mentors without a price or without open slots are not listed.
+
+| Query | Meaning |
+| --- | --- |
+| `skill` | Comma-separated, case-insensitive, max 5: `skill=laravel,vue`. A mentor must have **all** of them |
+| `min_price_cents`, `max_price_cents` | Inclusive hourly price range, integers 0–1,000,000; max ≥ min |
+| `from`, `to` | ISO 8601 with an offset. Slots that start at or after `from` and before `to`. `from` defaults to now (and is never earlier than now); no `to` = no end. Window at most 366 days. To search "a day" in the user's zone, send that day's local midnight with the user's offset, e.g. `from=2026-12-09T00:00:00+09:00&to=2026-12-10T00:00:00+09:00` |
+| `per_page` | 1–50, default 20 |
+| `page` | Page number |
+
+Sort: earliest matching slot first, then lower price, then id.
+
+```json
+{
+  "data": [
+    {
+      "user_id": 1,
+      "name": "Ana Mentor",
+      "bio_excerpt": "Backend developer, 10 years of PHP.",
+      "skills": ["laravel", "php"],
+      "experience_level": "senior",
+      "avatar_url": "https://example.com/ana.png",
+      "hourly_price_cents": 4500,
+      "currency": "EUR",
+      "timezone": "Europe/Lisbon",
+      "next_slot_at": "2026-12-08T10:00:00Z",
+      "matching_slots_count": 7,
+      "slots": [
+        { "id": 12, "mentor_id": 1, "starts_at": "2026-12-08T10:00:00Z", "ends_at": "2026-12-08T11:00:00Z", "duration_minutes": 60, "status": "open" }
+      ]
+    }
+  ],
+  "links": { "first": "...", "last": "...", "prev": null, "next": null },
+  "meta": { "current_page": 1, "last_page": 1, "per_page": 20, "total": 1, "...": "..." },
+  "filters": {
+    "skills": ["laravel"],
+    "min_price_cents": null,
+    "max_price_cents": 5000,
+    "from": "2026-12-07T08:00:00Z",
+    "to": null
+  },
+  "available_mentors_total": 12
+}
+```
+
+- `slots`: the first 5 matching slots; `matching_slots_count` counts all of them in the window. For the full list use `GET /api/mentors/{id}/slots` with the same `from`/`to`. Link a result to `GET /api/users/{user_id}/profile`.
+- `bio_excerpt`: the first 200 characters of the bio, with `...` when cut.
+- **Empty states:** `filters` echoes what was applied (skills lowercased, `from` clamped to now), so the UI can suggest which filter to relax. `available_mentors_total` is the number of bookable mentors with **no** filters: `0` means nobody is available yet; `> 0` with an empty `data` means nothing matches the filters.
+- Errors: `422` for invalid query values. Rate limit: 60 requests per IP per minute → `429`.
