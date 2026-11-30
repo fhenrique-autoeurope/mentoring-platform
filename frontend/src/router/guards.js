@@ -19,7 +19,13 @@ export function safeRedirect(value) {
     return null
   }
   if (url.origin !== INTERNAL_ORIGIN) return null
-  return `${url.pathname}${url.search}${url.hash}`
+  const result = `${url.pathname}${url.search}${url.hash}`
+  // Dot segments can collapse into a protocol-relative path:
+  // "/..//evil.com" normalises to "//evil.com". Reject those, and check
+  // that the returned value itself still resolves on the app origin.
+  if (!result.startsWith('/') || result.startsWith('//')) return null
+  if (new URL(result, INTERNAL_ORIGIN).origin !== INTERNAL_ORIGIN) return null
+  return result
 }
 
 /**
