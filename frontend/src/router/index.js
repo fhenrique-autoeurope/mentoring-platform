@@ -46,8 +46,8 @@ export const routes = [
   {
     path: '/sessions',
     name: 'sessions',
-    component: () => import('../views/PlaceholderView.vue'),
-    meta: { title: 'My sessions', card: '12', requiresAuth: true },
+    component: () => import('../views/SessionsView.vue'),
+    meta: { title: 'My sessions', requiresAuth: true },
   },
   {
     path: '/profile',

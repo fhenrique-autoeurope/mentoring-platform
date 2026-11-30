@@ -69,6 +69,7 @@ async function logout() {
           <template v-if="auth.isAuthenticated">
             <li v-if="auth.isMentor"><RouterLink :to="{ name: 'agenda' }">My agenda</RouterLink></li>
             <li v-else><RouterLink :to="{ name: 'mentors' }">Find mentors</RouterLink></li>
+            <li><RouterLink :to="{ name: 'sessions' }">My sessions</RouterLink></li>
             <li><RouterLink :to="{ name: 'profile-edit' }">My profile</RouterLink></li>
             <li class="nav__user">
               <span>{{ auth.user.name }}</span>
