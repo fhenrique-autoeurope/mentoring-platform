@@ -173,7 +173,8 @@ export function isSameZonedDay(a, b, timeZone) {
  * Format a start/end pair (a slot or a session) in `timeZone`.
  * Same day:   "Tue, 1 Dec 2026, 09:00–10:00 (GMT)"
  * Other days: "Tue, 1 Dec 2026, 23:00 – Wed, 2 Dec 2026, 00:30 (GMT)"
- * The offset shown is the one at the start.
+ * Across a DST change each end gets its own offset:
+ *             "Sun, 25 Oct 2026, 00:30 (GMT+01:00) – 03:30 (GMT)"
  */
 export function formatRange(start, end, { timeZone, locale, withZone = true } = {}) {
   const from = parseUtc(start)
@@ -181,7 +182,16 @@ export function formatRange(start, end, { timeZone, locale, withZone = true } = 
   if (!from) return ''
   if (!to) return formatDateTime(from, { timeZone, locale, withZone })
   const zone = resolveTimeZone(timeZone)
-  const zoneText = withZone ? ` (${offsetLabel(zone, from)})` : ''
+  const startOffset = offsetLabel(zone, from)
+  const endOffset = offsetLabel(zone, to)
+  if (withZone && startOffset !== endOffset) {
+    const a = formatDateTime(from, { timeZone: zone, locale, withZone: false })
+    const b = isSameZonedDay(from, to, zone)
+      ? formatTime(to, { timeZone: zone, locale })
+      : formatDateTime(to, { timeZone: zone, locale, withZone: false })
+    return `${a} (${startOffset}) – ${b} (${endOffset})`
+  }
+  const zoneText = withZone ? ` (${startOffset})` : ''
   if (isSameZonedDay(from, to, zone)) {
     const day = formatDate(from, { timeZone: zone, locale })
     const t1 = formatTime(from, { timeZone: zone, locale })
@@ -216,6 +226,7 @@ export function zonedInputToUtcIso(localValue, timeZone) {
   const match = typeof localValue === 'string' ? LOCAL_INPUT.exec(localValue.trim()) : null
   if (!match) return null
   const [, y, mo, d, h, mi, s = '0'] = match
+  if (+h > 23 || +mi > 59 || +s > 59) return null
   const zone = resolveTimeZone(timeZone)
   const wallAsUtc = Date.UTC(+y, +mo - 1, +d, +h, +mi, +s)
   const check = new Date(wallAsUtc)

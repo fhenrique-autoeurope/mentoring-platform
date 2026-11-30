@@ -49,6 +49,15 @@ describe('time zones', () => {
     expect(isValidTimeZone(null)).toBe(false)
   })
 
+  it('accepts legacy IANA names that browsers report, unchanged', () => {
+    // Chrome/V8 report e.g. Asia/Calcutta instead of Asia/Kolkata. The API accepts both.
+    for (const zone of ['Asia/Calcutta', 'Europe/Kiev', 'America/Buenos_Aires', 'Asia/Katmandu']) {
+      expect(isValidTimeZone(zone), zone).toBe(true)
+      expect(resolveTimeZone(zone)).toBe(zone)
+    }
+    expect(formatTime('2026-12-01T09:00:00Z', { ...en, timeZone: 'Asia/Calcutta' })).toBe('14:30')
+  })
+
   it('falls back to the browser zone for invalid names', () => {
     expect(resolveTimeZone('Asia/Tokyo')).toBe('Asia/Tokyo')
     expect(isValidTimeZone(resolveTimeZone('Mars/Olympus'))).toBe(true)
@@ -121,6 +130,13 @@ describe('formatRange', () => {
     ).toBe('Tue, 1 Dec 2026, 23:30 – Wed, 2 Dec 2026, 01:30 (GMT+01:00)')
   })
 
+  it('shows both offsets when the range crosses a DST change', () => {
+    // Lisbon leaves summer time at 02:00 local (01:00 UTC) on 25 Oct 2026.
+    expect(
+      formatRange('2026-10-24T23:30:00Z', '2026-10-25T03:30:00Z', { ...en, timeZone: 'Europe/Lisbon' }),
+    ).toBe('Sun, 25 Oct 2026, 00:30 (GMT+01:00) – 03:30 (GMT)')
+  })
+
   it('treats a range as same-day based on the viewer zone, not UTC', () => {
     // Crosses midnight in UTC, but is one afternoon in Sao Paulo.
     expect(isSameZonedDay('2026-12-01T23:00:00Z', '2026-12-02T00:00:00Z', 'UTC')).toBe(false)
@@ -155,6 +171,9 @@ describe('datetime-local input conversion', () => {
   })
 
   it('rejects invalid input', () => {
+    expect(zonedInputToUtcIso('2026-12-01T09:60', 'UTC')).toBeNull()
+    expect(zonedInputToUtcIso('2026-12-01T24:00', 'UTC')).toBeNull()
+    expect(zonedInputToUtcIso('2026-12-01T09:00:60', 'UTC')).toBeNull()
     expect(zonedInputToUtcIso('2026-02-30T09:00', 'UTC')).toBeNull()
     expect(zonedInputToUtcIso('tomorrow', 'UTC')).toBeNull()
     expect(zonedInputToUtcIso(null, 'UTC')).toBeNull()

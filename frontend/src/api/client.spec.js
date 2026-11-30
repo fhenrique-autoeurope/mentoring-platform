@@ -111,7 +111,7 @@ describe('api client', () => {
     const server = await api.get('/api/x').catch((e) => e)
     expect(server.message).toBe('Something went wrong on our side. Please try again.')
 
-    fetchMock.mockResolvedValueOnce(jsonResponse(429, { message: 'Too Many Attempts.' }))
+    fetchMock.mockResolvedValueOnce(jsonResponse(429, {}))
     const throttled = await api.get('/api/x').catch((e) => e)
     expect(throttled.message).toMatch(/Too many attempts/)
 
@@ -119,6 +119,22 @@ describe('api client', () => {
     const offline = await api.get('/api/x').catch((e) => e)
     expect(offline.isNetworkError).toBe(true)
     expect(offline.message).toMatch(/could not reach the server/)
+  })
+
+  it('keeps user-facing server messages for 403 and 429 (e.g. lockout seconds)', async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(429, { message: 'Too many login attempts. Please try again in 59 seconds.' }),
+    )
+    const throttled = await api.get('/api/x').catch((e) => e)
+    expect(throttled.message).toBe('Too many login attempts. Please try again in 59 seconds.')
+
+    fetchMock.mockResolvedValueOnce(jsonResponse(403, { message: 'Only mentors can manage slots.' }))
+    const forbidden = await api.get('/api/x').catch((e) => e)
+    expect(forbidden.message).toBe('Only mentors can manage slots.')
+
+    fetchMock.mockResolvedValueOnce(jsonResponse(403, {}))
+    const bare = await api.get('/api/x').catch((e) => e)
+    expect(bare.message).toBe('You do not have permission to do that.')
   })
 
   it('notifies 401 listeners unless told not to', async () => {

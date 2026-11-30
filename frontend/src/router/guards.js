@@ -1,31 +1,47 @@
+// Control characters (URL parsers strip tab/CR/LF, so "/\t/evil.com" becomes
+// "//evil.com") and backslashes (treated as "/" by browsers) are never allowed.
+const UNSAFE_CHARS = /[\u0000-\u001F\u007F\\]/
+const INTERNAL_ORIGIN = 'http://app.internal'
+
 /**
  * Accept only same-app paths as post-login redirects ("/profile"), never
- * absolute or protocol-relative URLs ("https://evil", "//evil").
+ * absolute or protocol-relative URLs ("https://evil", "//evil", "/\t/evil").
+ * Returns the normalised path + query + hash, or null.
  */
 export function safeRedirect(value) {
-  if (typeof value !== 'string') return null
-  if (!value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\')) return null
-  return value
+  if (typeof value !== 'string' || value === '') return null
+  if (UNSAFE_CHARS.test(value)) return null
+  if (!value.startsWith('/') || value.startsWith('//')) return null
+  let url
+  try {
+    url = new URL(value, INTERNAL_ORIGIN)
+  } catch {
+    return null
+  }
+  if (url.origin !== INTERNAL_ORIGIN) return null
+  return `${url.pathname}${url.search}${url.hash}`
 }
 
 /**
  * Navigation guard. Route meta:
  * - requiresAuth: only signed-in users (others go to login with ?redirect=)
  * - guestOnly: only guests (signed-in users go to ?redirect= or home)
- * - roles: ['mentor'] / ['mentee'] limits a signed-in route to a role
+ * - roles: ['mentor'] / ['mentee'] limits a route to signed-in users with
+ *   that role (implies requiresAuth, so guests are sent to login)
  */
 export function createAuthGuard(getAuth) {
   return async function authGuard(to) {
     const auth = getAuth()
     await auth.init()
 
-    if (to.meta.requiresAuth && !auth.isAuthenticated) {
+    const hasRoles = Array.isArray(to.meta.roles)
+    if ((to.meta.requiresAuth || hasRoles) && !auth.isAuthenticated) {
       return { name: 'login', query: { redirect: to.fullPath } }
     }
     if (to.meta.guestOnly && auth.isAuthenticated) {
       return safeRedirect(to.query.redirect) ?? { name: 'home' }
     }
-    if (Array.isArray(to.meta.roles) && auth.isAuthenticated && !to.meta.roles.includes(auth.role)) {
+    if (hasRoles && !to.meta.roles.includes(auth.role)) {
       return { name: 'home' }
     }
     return true
