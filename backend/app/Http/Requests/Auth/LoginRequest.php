@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Support\TooManyRequests;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
@@ -43,9 +44,11 @@ class LoginRequest extends FormRequest
         if (RateLimiter::tooManyAttempts($key, self::MAX_ATTEMPTS)) {
             event(new Lockout($this));
 
+            $seconds = RateLimiter::availableIn($key);
+
             abort(response()->json([
-                'message' => 'Too many login attempts. Try again in '.RateLimiter::availableIn($key).' seconds.',
-            ], 429));
+                'message' => TooManyRequests::message($seconds),
+            ], 429, ['Retry-After' => $seconds]));
         }
 
         if (! Auth::guard('web')->attempt($this->only('email', 'password'))) {

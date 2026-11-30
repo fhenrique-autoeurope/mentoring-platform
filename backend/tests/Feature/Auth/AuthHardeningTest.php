@@ -66,10 +66,12 @@ class AuthHardeningTest extends TestCase
                 ->assertUnprocessable();
         }
 
-        $this->postJson('/api/login', ['email' => 'another@example.com', 'password' => 'guess'])
+        $response = $this->postJson('/api/login', ['email' => 'another@example.com', 'password' => 'guess'])
             ->assertStatus(429)
-            ->assertHeader('Retry-After')
-            ->assertJsonStructure(['message']);
+            ->assertHeader('Retry-After');
+
+        $seconds = (int) $response->headers->get('Retry-After');
+        $response->assertJsonPath('message', "Too many attempts. Try again in {$seconds} seconds.");
     }
 
     public function test_login_throttle_is_per_ip(): void
@@ -90,9 +92,13 @@ class AuthHardeningTest extends TestCase
             $this->postJson('/api/logout')->assertNoContent();
         }
 
-        $this->postJson('/api/register', $this->registration(['email' => 'one-more@example.com']))
+        $response = $this->postJson('/api/register', $this->registration(['email' => 'one-more@example.com']))
             ->assertStatus(429)
             ->assertHeader('Retry-After');
+
+        $seconds = (int) $response->headers->get('Retry-After');
+        $this->assertGreaterThan(60, $seconds); // hourly limit
+        $response->assertJsonPath('message', "Too many attempts. Try again in {$seconds} seconds.");
 
         $this->assertDatabaseMissing('users', ['email' => 'one-more@example.com']);
     }

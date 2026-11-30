@@ -17,7 +17,7 @@ Base URL in development: the Vite dev server, `http://localhost:5173`. It proxie
 | 404 | Not found | `{"message": "..."}` |
 | 419 | Missing or wrong CSRF token | `{"message": "CSRF token mismatch."}` |
 | 422 | Validation failed | `{"message": "...", "errors": {"field": ["..."]}}` |
-| 429 | Rate limit hit (see below); has a `Retry-After` header | `{"message": "..."}` |
+| 429 | Rate limit hit (see below); `Retry-After` header = seconds to wait | `{"message": "Too many attempts. Try again in 42 seconds."}` |
 
 ## Authentication (Sanctum SPA cookie auth)
 

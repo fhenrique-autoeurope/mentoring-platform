@@ -70,9 +70,14 @@ class LoginLogoutTest extends TestCase
             $this->postJson('/api/login', ['email' => 'joao@example.com', 'password' => 'wrong'])->assertUnprocessable();
         }
 
-        $this->postJson('/api/login', ['email' => 'joao@example.com', 'password' => 'correct-horse'])
+        $response = $this->postJson('/api/login', ['email' => 'joao@example.com', 'password' => 'correct-horse'])
             ->assertStatus(429)
-            ->assertJsonStructure(['message']);
+            ->assertHeader('Retry-After');
+
+        $seconds = (int) $response->headers->get('Retry-After');
+        $this->assertGreaterThan(0, $seconds);
+        $this->assertLessThanOrEqual(60, $seconds);
+        $response->assertJsonPath('message', "Too many attempts. Try again in {$seconds} seconds.");
 
         $this->assertGuest('web');
     }

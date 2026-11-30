@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Support\TooManyRequests;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -32,9 +33,11 @@ class AppServiceProvider extends ServiceProvider
         // returns 429 JSON with a Retry-After header. The per-email+IP lockout on
         // login is separate (LoginRequest).
         RateLimiter::for('login', fn (Request $request) => Limit::perMinute(self::LOGIN_PER_IP_PER_MINUTE)
-            ->by('login-ip|'.$request->ip()));
+            ->by('login-ip|'.$request->ip())
+            ->response(fn (Request $request, array $headers) => TooManyRequests::response($headers)));
 
         RateLimiter::for('register', fn (Request $request) => Limit::perHour(self::REGISTER_PER_IP_PER_HOUR)
-            ->by('register-ip|'.$request->ip()));
+            ->by('register-ip|'.$request->ip())
+            ->response(fn (Request $request, array $headers) => TooManyRequests::response($headers)));
     }
 }
