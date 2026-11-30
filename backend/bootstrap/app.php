@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureUserHasRole;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -17,7 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // Cookie/session auth for the Vue SPA (Sanctum).
         $middleware->statefulApi();
 
-        $middleware->alias(['role' => \App\Http\Middleware\EnsureUserHasRole::class]);
+        $middleware->alias(['role' => EnsureUserHasRole::class]);
 
         // Guests on API routes get a 401 JSON response instead of a redirect.
         // Laravel's default redirect needs a `login` route, which this API-only
