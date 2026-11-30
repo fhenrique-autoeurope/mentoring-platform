@@ -28,8 +28,8 @@ export const routes = [
   {
     path: '/agenda',
     name: 'agenda',
-    component: () => import('../views/PlaceholderView.vue'),
-    meta: { title: 'My agenda', requiresAuth: true, roles: ['mentor'], card: '10' },
+    component: () => import('../views/AgendaView.vue'),
+    meta: { title: 'My agenda', requiresAuth: true, roles: ['mentor'] },
   },
   {
     path: '/mentors',

@@ -21,6 +21,7 @@ In Docker: `docker compose exec frontend npm test`.
 | `src/api/client.js` | `fetch` wrapper: Sanctum CSRF cookie, JSON, `ApiError`, `unwrap()` |
 | `src/stores/auth.js` | Signed-in user, `login` / `register` / `logout` / `updateUser`, `timeZone` |
 | `src/utils/datetime.js` | UTC ⇄ user time zone helpers |
+| `src/config/slotRules.js` | Slot length and horizon limits (provisional, single place) |
 | `src/composables/` | `useDateTime` (helpers bound to the user's zone), `useAsync` (loading / error / data) |
 | `src/components/` | Shared UI: `LocalDateTime`, `LoadingState`, `ErrorState`, `EmptyState` |
 | `src/layouts/AppLayout.vue` | Header, navigation, footer with the active time zone |
@@ -37,6 +38,10 @@ Browsers report some zones by their legacy IANA names (`Asia/Calcutta`, `Europe/
 - Show an instant with `<LocalDateTime :value="slot.starts_at" />`, or a range with `:end="slot.ends_at"`. It renders `<time datetime="…UTC…">` with the local text and zone offset, e.g. `Tue, 1 Dec 2026, 09:00–10:00 (GMT)`.
 - In script code, use `useDateTime()` (`formatDateTime`, `formatRange`, …). Do not call `toLocaleString()` or `new Date(...).getHours()`: they use the browser's zone, not the user's.
 - For `<input type="datetime-local">`, convert with `toInputValue(utc)` and send `fromInputValue(local)` back to the API (handles DST gaps and overlaps).
+
+### Slot rules (provisional)
+
+Slot length (15 min to 12 h), how far ahead slots can start (365 days) and the default length live in **one file**, `src/config/slotRules.js`. They mirror the backend config `marketplace.slots` and may change with the booking-rules decision (Trello card 21). Change them there only; the agenda form, its hints and checks read from it. The API still validates and its messages are shown.
 
 ### API calls
 

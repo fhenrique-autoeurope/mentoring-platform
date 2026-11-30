@@ -216,6 +216,31 @@ export function toZonedInputValue(value, timeZone) {
 }
 
 /**
+ * True when `timeZone` has this wall-clock time on that date.
+ * False for the hour skipped by a DST jump (e.g. Lisbon 01:30 on 28 Mar 2027)
+ * and for invalid input.
+ */
+export function localWallTimeExists(localValue, timeZone) {
+  const match = typeof localValue === 'string' ? LOCAL_INPUT.exec(localValue.trim()) : null
+  if (!match) return false
+  const [, y, mo, d, h, mi, s = '0'] = match
+  if (+h > 23 || +mi > 59 || +s > 59) return false
+  const wallAsUtc = Date.UTC(+y, +mo - 1, +d, +h, +mi, +s)
+  const check = new Date(wallAsUtc)
+  if (check.getUTCMonth() !== +mo - 1 || check.getUTCDate() !== +d) return false
+  const zone = resolveTimeZone(timeZone)
+  const candidates = new Set([
+    timeZoneOffsetMinutes(zone, wallAsUtc - 86400000),
+    timeZoneOffsetMinutes(zone, wallAsUtc),
+    timeZoneOffsetMinutes(zone, wallAsUtc + 86400000),
+  ])
+  return [...candidates].some((offset) => {
+    const p = zonedParts(new Date(wallAsUtc - offset * 60000), zone)
+    return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) === wallAsUtc
+  })
+}
+
+/**
  * Convert a wall-clock time in `timeZone` ("2026-12-01T09:00", e.g. from a
  * datetime-local input) to the UTC ISO string the API expects.
  * Times that do not exist (skipped by a DST jump) move forward by the jump;
