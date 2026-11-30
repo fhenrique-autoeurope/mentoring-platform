@@ -1,0 +1,821 @@
+{
+  "run_id": "20261130T115350Z",
+  "base": "http://localhost:15173",
+  "counts": {
+    "PASS": 70,
+    "FAIL": 1,
+    "BLOCKED": 10
+  },
+  "results": [
+    {
+      "id": "AUTH-01",
+      "title": "Register mentor returns 201 and signs in; email stored lowercase",
+      "area": "auth",
+      "card_status": "NOW",
+      "expected": "201, data.email=ana@example.com, no password in body",
+      "actual": "201 {'data': {'id': 1, 'name': 'Ana Mentor', 'email': 'ana@example.com', 'role': 'mentor', 'timezone': 'Europe/Lisbon', 'created_at': '2026-11-30T11:53:51Z'}}",
+      "result": "PASS",
+      "ms": 0
+    },
+    {
+      "id": "AUTH-02",
+      "title": "Register mentee returns 201",
+      "area": "auth",
+      "card_status": "NOW",
+      "expected": "201 role=mentee",
+      "actual": "201",
+      "result": "PASS",
+      "ms": 0
+    },
+    {
+      "id": "AUTH-03",
+      "title": "Session restored by GET /api/user after register",
+      "area": "auth",
+      "card_status": "NOW",
+      "expected": "200 same user",
+      "actual": "200",
+      "result": "PASS",
+      "ms": 0
+    },
+    {
+      "id": "AUTH-04",
+      "title": "Duplicate email is rejected case-insensitively",
+      "area": "auth",
+      "card_status": "NOW",
+      "expected": "422 on email",
+      "actual": "422 {'message': 'The email has already been taken.', 'errors': {'email': ['The email has already been taken.']}}",
+      "result": "PASS",
+      "ms": 20
+    },
+    {
+      "id": "AUTH-05",
+      "title": "Invalid role rejected",
+      "area": "auth",
+      "card_status": "NOW",
+      "expected": "422 on role",
+      "actual": "422 {'message': 'The selected role is invalid.', 'errors': {'role': ['The selected role is invalid.']}}",
+      "result": "PASS",
+      "ms": 17
+    },
+    {
+      "id": "AUTH-06",
+      "title": "Invalid time zone rejected",
+      "area": "auth",
+      "card_status": "NOW",
+      "expected": "422 on timezone",
+      "actual": "422 {'message': 'The timezone field must be a valid timezone.', 'errors': {'timezone': ['The timezone field must be a valid timezone.']}}",
+      "result": "PASS",
+      "ms": 20
+    },
+    {
+      "id": "AUTH-07",
+      "title": "Password shorter than 8 rejected",
+      "area": "auth",
+      "card_status": "NOW",
+      "expected": "422 on password",
+      "actual": "422 short",
+      "result": "PASS",
+      "ms": 19
+    },
+    {
+      "id": "AUTH-08",
+      "title": "Password over 72 bytes rejected (80 ASCII chars)",
+      "area": "auth",
+      "card_status": "NOW",
+      "expected": "422",
+      "actual": "422 80 bytes",
+      "result": "PASS",
+      "ms": 16
+    },
+    {
+      "id": "AUTH-09",
+      "title": "Password over 72 BYTES rejected even if under 72 chars (40 x '\u00e9' = 80 bytes)",
+      "area": "auth",
+      "card_status": "NOW",
+      "expected": "422",
+      "actual": "422 80 bytes in 40 chars",
+      "result": "PASS",
+      "ms": 18
+    },
+    {
+      "id": "AUTH-10",
+      "title": "Password mismatch rejected",
+      "area": "auth",
+      "card_status": "NOW",
+      "expected": "422",
+      "actual": "422",
+      "result": "PASS",
+      "ms": 17
+    },
+    {
+      "id": "SEC-01",
+      "title": "Mass assignment: extra id/is_admin ignored on register",
+      "area": "security",
+      "card_status": "NOW",
+      "expected": "201, id != 999",
+      "actual": "201 {'data': {'id': 3, 'name': 'Mass', 'email': 'mass@example.com', 'role': 'mentee', 'timezone': 'UTC', 'created_at': '2026-11-30T11:53:52Z'}}",
+      "result": "PASS",
+      "ms": 199
+    },
+    {
+      "id": "SEC-02",
+      "title": "HTML in name is accepted/rejected without server error (escaping is the SPA's job, see UI-05)",
+      "area": "security",
+      "card_status": "NOW",
+      "expected": "201 or 422, never 500",
+      "actual": "201 name echoed as plain JSON string (SPA must escape): {'data': {'id': 4, 'name': '<script>alert(1)</script>', 'email': 'xss@example.com', 'role': 'mentee', 'timezone': 'UTC', 'created_at': '2026-11-30T11:53:53Z'}}",
+      "result": "PASS",
+      "ms": 228
+    },
+    {
+      "id": "AUTH-11",
+      "title": "GET /api/user as guest -> 401 with JSON",
+      "area": "auth",
+      "card_status": "NOW",
+      "expected": "401 Unauthenticated.",
+      "actual": "401",
+      "result": "PASS",
+      "ms": 10
+    },
+    {
+      "id": "AUTH-12",
+      "title": "Role cannot be changed (value, null, empty all 422) - privilege escalation guard",
+      "area": "auth",
+      "card_status": "NOW",
+      "expected": "422 x3, role unchanged",
+      "actual": "[422, 422, 422] role=mentee",
+      "result": "PASS",
+      "ms": 36
+    },
+    {
+      "id": "AUTH-13",
+      "title": "PATCH /api/user changes name and timezone (legacy alias accepted, invalid rejected)",
+      "area": "auth",
+      "card_status": "NOW",
+      "expected": "200,200,422",
+      "actual": "200 200 422",
+      "result": "PASS",
+      "ms": 28
+    },
+    {
+      "id": "AUTH-14",
+      "title": "Email cannot be changed through PATCH /api/user (not in v1)",
+      "area": "auth",
+      "card_status": "NOW",
+      "expected": "email unchanged",
+      "actual": "PATCH 200, email now bia@example.com",
+      "result": "PASS",
+      "ms": 20
+    },
+    {
+      "id": "SEC-03",
+      "title": "POST without CSRF token -> 419",
+      "area": "security",
+      "card_status": "NOW",
+      "expected": "419",
+      "actual": "419",
+      "result": "PASS",
+      "ms": 7
+    },
+    {
+      "id": "SEC-04",
+      "title": "Login without SPA Origin/Referer is refused (400 per docs, 419 also acceptable)",
+      "area": "security",
+      "card_status": "NOW",
+      "expected": "400/419, no session",
+      "actual": "400 {'message': 'Session login is only available to the SPA origin (see SANCTUM_STATEFUL_DOMAINS).'}",
+      "result": "PASS",
+      "ms": 20
+    },
+    {
+      "id": "AUTH-15",
+      "title": "Login works (email case-insensitive); wrong password and unknown email give identical 422 (no user enumeration)",
+      "area": "auth",
+      "card_status": "NOW",
+      "expected": "200 + identical 422s",
+      "actual": "ok=200 wrong=422 unknown=422 same_msg=True",
+      "result": "PASS",
+      "ms": 657
+    },
+    {
+      "id": "SEC-05",
+      "title": "SQL-injection strings in login email -> 422, never 200/500",
+      "area": "security",
+      "card_status": "NOW",
+      "expected": "422,422",
+      "actual": "422 422",
+      "result": "PASS",
+      "ms": 47
+    },
+    {
+      "id": "AUTH-16",
+      "title": "Logout -> 204; session unusable afterwards, also when the old cookie is replayed",
+      "area": "auth",
+      "card_status": "NOW",
+      "expected": "204, 401, 401",
+      "actual": "logout=204 after=401 replayed-cookie=401",
+      "result": "PASS",
+      "ms": 247
+    },
+    {
+      "id": "AUTH-17",
+      "title": "Logout as guest -> 401",
+      "area": "auth",
+      "card_status": "NOW",
+      "expected": "401",
+      "actual": "401",
+      "result": "PASS",
+      "ms": 9
+    },
+    {
+      "id": "PRF-01",
+      "title": "Own profile exists from registration with missing_fields",
+      "area": "profile",
+      "card_status": "NOW",
+      "expected": "200, all empty, missing_fields has 6 keys for mentor",
+      "actual": "['bio', 'skills', 'experience_level', 'links', 'avatar_url', 'hourly_price_cents']",
+      "result": "PASS",
+      "ms": 0
+    },
+    {
+      "id": "PRF-02",
+      "title": "PATCH full profile; skills lowercased in order; missing_fields empty",
+      "area": "profile",
+      "card_status": "NOW",
+      "expected": "200",
+      "actual": "200",
+      "result": "PASS",
+      "ms": 0
+    },
+    {
+      "id": "PRF-03",
+      "title": "PATCH is partial (other fields kept)",
+      "area": "profile",
+      "card_status": "NOW",
+      "expected": "price still 4500",
+      "actual": "200",
+      "result": "PASS",
+      "ms": 0
+    },
+    {
+      "id": "PRF-04",
+      "title": "PUT replaces: omitted fields cleared",
+      "area": "profile",
+      "card_status": "NOW",
+      "expected": "price null, skills []",
+      "actual": "200",
+      "result": "PASS",
+      "ms": 0
+    },
+    {
+      "id": "PRF-05",
+      "title": "Price must be a JSON integer 0..1,000,000 (string/bool/float/negative/over-max -> 422; boundaries OK)",
+      "area": "profile",
+      "card_status": "NOW",
+      "expected": "all 422; 0 and 1000000 accepted",
+      "actual": "{'string': 422, 'bool': 422, 'float': 422, 'float-int': 422, 'negative': 422, 'too big': 422} boundaries(0,1000000)=[200, 200]",
+      "result": "PASS",
+      "ms": 95
+    },
+    {
+      "id": "PRF-06",
+      "title": "Mentee cannot set hourly price (422); null is ignored",
+      "area": "profile",
+      "card_status": "NOW",
+      "expected": "422 / 200",
+      "actual": "422 200",
+      "result": "PASS",
+      "ms": 20
+    },
+    {
+      "id": "PRF-07",
+      "title": "Profile validation: https-only URLs, javascript:/data: rejected, size limits, duplicates, bad enum",
+      "area": "profile",
+      "card_status": "NOW",
+      "expected": "all 422",
+      "actual": "all 422",
+      "result": "PASS",
+      "ms": 113
+    },
+    {
+      "id": "PRF-08",
+      "title": "Bio boundary 2000 ok; HTML/unicode stored verbatim",
+      "area": "profile",
+      "card_status": "NOW",
+      "expected": "200,200",
+      "actual": "2000 chars ok=200; markup stored verbatim (SPA must escape; see UI-05)",
+      "result": "PASS",
+      "ms": 33
+    },
+    {
+      "id": "PRF-09",
+      "title": "Public mentor profile visible to guests; no email, no missing_fields",
+      "area": "profile",
+      "card_status": "NOW",
+      "expected": "200",
+      "actual": "200",
+      "result": "PASS",
+      "ms": 0
+    },
+    {
+      "id": "PRF-10",
+      "title": "Mentee profile: guests get 404 identical to unknown id (no probing); signed-in users see it",
+      "area": "profile",
+      "card_status": "NOW",
+      "expected": "404/404 same body/200",
+      "actual": "guest->mentee 404, unknown 404, same body=True, signed-in 200",
+      "result": "PASS",
+      "ms": 34
+    },
+    {
+      "id": "PRF-11",
+      "title": "Non-numeric profile id -> 404, not 500",
+      "area": "profile",
+      "card_status": "NOW",
+      "expected": "404",
+      "actual": "404",
+      "result": "PASS",
+      "ms": 4
+    },
+    {
+      "id": "PRF-12",
+      "title": "Guest on /api/profile -> 401",
+      "area": "profile",
+      "card_status": "NOW",
+      "expected": "401",
+      "actual": "401",
+      "result": "PASS",
+      "ms": 6
+    },
+    {
+      "id": "SLT-01",
+      "title": "Create slot sent with a -03:00 offset is stored as the same instant in UTC",
+      "area": "slots",
+      "card_status": "NOW",
+      "expected": "201, starts_at == 2026-12-14T13:00:00Z",
+      "actual": "{'data': {'id': 1, 'mentor_id': 1, 'starts_at': '2026-12-14T13:00:00Z', 'ends_at': '2026-12-14T14:30:00Z', 'duration_minutes': 90, 'status': 'open'}}",
+      "result": "PASS",
+      "ms": 0
+    },
+    {
+      "id": "SLT-02",
+      "title": "Overlapping slot (same mentor) rejected, message names conflicting slot",
+      "area": "slots",
+      "card_status": "NOW",
+      "expected": "422 on starts_at",
+      "actual": "This overlaps your slot 1 (2026-12-14 13:00 to 2026-12-14 14:30 UTC).",
+      "result": "PASS",
+      "ms": 9
+    },
+    {
+      "id": "SLT-03",
+      "title": "Adjacent slots allowed (end is exclusive)",
+      "area": "slots",
+      "card_status": "NOW",
+      "expected": "201",
+      "actual": "201",
+      "result": "PASS",
+      "ms": 12
+    },
+    {
+      "id": "SLT-04",
+      "title": "Same instant in a different offset still overlaps",
+      "area": "slots",
+      "card_status": "NOW",
+      "expected": "422",
+      "actual": "422",
+      "result": "PASS",
+      "ms": 8
+    },
+    {
+      "id": "SLT-05",
+      "title": "Another mentor may take the same time (overlap is per mentor)",
+      "area": "slots",
+      "card_status": "NOW",
+      "expected": "201",
+      "actual": "201",
+      "result": "PASS",
+      "ms": 13
+    },
+    {
+      "id": "SLT-06",
+      "title": "Slot validation: no offset, seconds, past, >365d, <15min, >12h, end<=start, garbage",
+      "area": "slots",
+      "card_status": "NOW",
+      "expected": "all 422",
+      "actual": "{'no offset': 422, 'seconds': 422, 'past': 422, '366 days': 422, '14 min': 422, '12h01': 422, 'end<start': 422, 'end==start': 422, 'garbage': 422}",
+      "result": "PASS",
+      "ms": 84
+    },
+    {
+      "id": "SLT-07",
+      "title": "Boundaries accepted: exactly 15 min, exactly 12 h, 364 days ahead",
+      "area": "slots",
+      "card_status": "NOW",
+      "expected": "201 x3",
+      "actual": "(201, 201, 201)",
+      "result": "PASS",
+      "ms": 32
+    },
+    {
+      "id": "DST-01",
+      "title": "Slot spanning the next Lisbon DST change (2027-03-28T01:00:00Z) is stored by instant; duration is real elapsed time",
+      "area": "timezone",
+      "card_status": "NOW",
+      "expected": "201, duration_minutes=90",
+      "actual": "{'data': {'id': 7, 'mentor_id': 1, 'starts_at': '2027-03-28T00:30:00Z', 'ends_at': '2027-03-28T02:00:00Z', 'duration_minutes': 90, 'status': 'open'}}",
+      "result": "PASS",
+      "ms": 0
+    },
+    {
+      "id": "DST-02",
+      "title": "Local-midnight slot in Lisbon after the change: UTC value is the local midnight converted with the new offset",
+      "area": "timezone",
+      "card_status": "NOW",
+      "expected": "starts_at == local midnight converted to UTC",
+      "actual": "{'data': {'id': 8, 'mentor_id': 1, 'starts_at': '2027-03-28T23:00:00Z', 'ends_at': '2027-03-29T00:00:00Z', 'duration_minutes': 60, 'status': 'open'}}",
+      "result": "PASS",
+      "ms": 0
+    },
+    {
+      "id": "DST-03",
+      "title": "Slot crossing UTC midnight keeps both days correct",
+      "area": "timezone",
+      "card_status": "NOW",
+      "expected": "201, ends next day",
+      "actual": "{'data': {'id': 9, 'mentor_id': 1, 'starts_at': '2026-12-23T23:30:00Z', 'ends_at': '2026-12-24T00:30:00Z', 'duration_minutes': 60, 'status': 'open'}}",
+      "result": "PASS",
+      "ms": 0
+    },
+    {
+      "id": "DST-04",
+      "title": "API returns every instant in UTC ('Z') regardless of mentor zone or offset sent",
+      "area": "timezone",
+      "card_status": "NOW",
+      "expected": "all Z",
+      "actual": "8 slots, non-UTC=[]",
+      "result": "PASS",
+      "ms": 14
+    },
+    {
+      "id": "SLT-08",
+      "title": "PATCH resizes; cannot set status; empty body and move-onto-another-slot rejected",
+      "area": "slots",
+      "card_status": "NOW",
+      "expected": "200,422,422,422",
+      "actual": "resize=200 status-set=422 empty=422 move-onto-other=422",
+      "result": "PASS",
+      "ms": 52
+    },
+    {
+      "id": "PERM-01",
+      "title": "Slot ownership (IDOR): other mentor 403, unknown 404, mentee 403, guest 401; slot untouched",
+      "area": "permissions",
+      "card_status": "NOW",
+      "expected": "403,403,404,403,401",
+      "actual": "(403, 403, 404, 403, 401, 'slot still present=True')",
+      "result": "PASS",
+      "ms": 58
+    },
+    {
+      "id": "PERM-02",
+      "title": "Mentor-only endpoints: mentee 403, guest 401",
+      "area": "permissions",
+      "card_status": "NOW",
+      "expected": "403,403,401,401",
+      "actual": "[403, 403, 401, 401]",
+      "result": "PASS",
+      "ms": 32
+    },
+    {
+      "id": "SLT-09",
+      "title": "GET /api/me/slots lists only the caller's slots",
+      "area": "slots",
+      "card_status": "NOW",
+      "expected": "no leakage between mentors",
+      "actual": "9 own slots, no leakage",
+      "result": "PASS",
+      "ms": 20
+    },
+    {
+      "id": "SLT-10",
+      "title": "Window filter: 'from' inclusive, 'to' exclusive; per_page 1..100",
+      "area": "slots",
+      "card_status": "NOW",
+      "expected": "ok",
+      "actual": "from inclusive, per_page bounds [422, 422]",
+      "result": "PASS",
+      "ms": 38
+    },
+    {
+      "id": "PUB-01",
+      "title": "Public slot list: open + future only, earliest first, guest allowed",
+      "area": "slots",
+      "card_status": "NOW",
+      "expected": "200 sorted asc",
+      "actual": "200",
+      "result": "PASS",
+      "ms": 11
+    },
+    {
+      "id": "PUB-02",
+      "title": "Public slot list for a mentee id / unknown id / non-numeric -> 404",
+      "area": "slots",
+      "card_status": "NOW",
+      "expected": "404 x3",
+      "actual": "[404, 404, 404]",
+      "result": "PASS",
+      "ms": 40
+    },
+    {
+      "id": "PUB-03",
+      "title": "Profile upcoming_slots max 10",
+      "area": "slots",
+      "card_status": "NOW",
+      "expected": "<=10 entries",
+      "actual": "9",
+      "result": "PASS",
+      "ms": 0
+    },
+    {
+      "id": "BUG-01",
+      "title": "Pagination links use the public host (BUG-01: they expose the internal 'backend:8000' behind the Vite proxy)",
+      "area": "slots",
+      "card_status": "NOW",
+      "expected": "links.next host == request host",
+      "actual": "links.next=http://backend:8000/api/mentors/1/slots?per_page=1&page=2 expected host localhost:15173",
+      "result": "FAIL",
+      "ms": 12
+    },
+    {
+      "id": "SRC-01",
+      "title": "Search lists bookable mentors only (price set + open future slot); Dee (no price) hidden",
+      "area": "search",
+      "card_status": "NOW",
+      "expected": "Ana, Carl; not Dee",
+      "actual": "['Ana Mentor', 'Carl Mentor']",
+      "result": "PASS",
+      "ms": 0
+    },
+    {
+      "id": "SRC-02",
+      "title": "Skill filter: AND semantics, case-insensitive",
+      "area": "search",
+      "card_status": "NOW",
+      "expected": "php=2, PHP,vue=Carl, laravel,vue=none",
+      "actual": "ok",
+      "result": "PASS",
+      "ms": 37
+    },
+    {
+      "id": "SRC-03",
+      "title": "Price filters inclusive on both ends; min>max -> 422",
+      "area": "search",
+      "card_status": "NOW",
+      "expected": "ok",
+      "actual": "ok",
+      "result": "PASS",
+      "ms": 58
+    },
+    {
+      "id": "SRC-04",
+      "title": "Bad query values -> 422 (non-int/negative/float price, >5 skills, per_page 0/51, no-offset date, window >366d, to<from)",
+      "area": "search",
+      "card_status": "NOW",
+      "expected": "all 422",
+      "actual": "{'max_price_cents=abc': 422, 'min_price_cents=-1': 422, 'max_price_cents=2000.5': 422, 'skill=a,b,c,d,e,f': 422, 'per_page=0': 422, 'per_page=51': 422, 'from=2026-12-09T00:00:00&to=2026-12-10T00:00:00': 422, 'from=2026-12-01T11%3A53%3A50Z&to=2028-07-22T11%3A53%3A50Z': 422, 'from=2026-12-05T11%3A53%3A50Z&to=2026-12-04T11%3A53%3A50Z': 422}",
+      "result": "PASS",
+      "ms": 110
+    },
+    {
+      "id": "SRC-05",
+      "title": "Searching 'a day' with the Tokyo local-midnight offset finds a slot that is on the previous UTC date",
+      "area": "search",
+      "card_status": "NOW",
+      "expected": "Carl found; from echoed in UTC",
+      "actual": "['Carl Mentor'] filters.from=2026-12-14T15:00:00Z",
+      "result": "PASS",
+      "ms": 18
+    },
+    {
+      "id": "SRC-06",
+      "title": "Window edges: slot starting exactly at 'from' included; exactly at 'to' excluded",
+      "area": "search",
+      "card_status": "NOW",
+      "expected": "ok",
+      "actual": "from-inclusive=['Carl Mentor'] to-exclusive=[]",
+      "result": "PASS",
+      "ms": 31
+    },
+    {
+      "id": "SRC-07",
+      "title": "'from' in the past is clamped to now (no past slots)",
+      "area": "search",
+      "card_status": "NOW",
+      "expected": "filters.from >= now-60s",
+      "actual": "2026-11-30T11:54:00Z",
+      "result": "PASS",
+      "ms": 0
+    },
+    {
+      "id": "SRC-08",
+      "title": "Empty state: filters echoed and available_mentors_total > 0 when nothing matches",
+      "area": "search",
+      "card_status": "NOW",
+      "expected": "data=[] total=2",
+      "actual": "{'skills': ['laravel', 'vue'], 'min_price_cents': None, 'max_price_cents': None, 'from': '2026-11-30T11:54:00Z', 'to': None}",
+      "result": "PASS",
+      "ms": 0
+    },
+    {
+      "id": "SRC-09",
+      "title": "bio_excerpt capped at 200 chars + '...'; slots capped at 5; sorted by earliest slot",
+      "area": "search",
+      "card_status": "NOW",
+      "expected": "ok",
+      "actual": "ok",
+      "result": "PASS",
+      "ms": 0
+    },
+    {
+      "id": "SRC-10",
+      "title": "Search never exposes email",
+      "area": "search",
+      "card_status": "NOW",
+      "expected": "no 'email' key",
+      "actual": "ok",
+      "result": "PASS",
+      "ms": 0
+    },
+    {
+      "id": "SRC-11",
+      "title": "Injection / LIKE wildcards in skill are literal ('%', '_', quote)",
+      "area": "search",
+      "card_status": "NOW",
+      "expected": "empty data, no 500",
+      "actual": "ok",
+      "result": "PASS",
+      "ms": 86
+    },
+    {
+      "id": "SRC-12",
+      "title": "DECISION NEEDED: mentor with price 0 becomes listed (free mentor). Documented behaviour: 'price set' includes 0",
+      "area": "search",
+      "card_status": "NOW",
+      "expected": "Dee listed; confirm with PM that free is intended",
+      "actual": "['Dee Mentor', 'Ana Mentor', 'Carl Mentor']",
+      "result": "PASS",
+      "ms": 0
+    },
+    {
+      "id": "THR-01",
+      "title": "Login lockout: 5 failures per email/IP -> 429 with Retry-After <= 60; correct password also blocked; other emails unaffected",
+      "area": "throttle",
+      "card_status": "NOW",
+      "expected": "422 x5 then 429",
+      "actual": "[422, 422, 422, 422, 422, 429, 429] correct-pw-while-locked=429 Retry-After=59 other-email=422 msg={'message': 'Too many attempts. Try again in 59 seconds.'}",
+      "result": "PASS",
+      "ms": 1639
+    },
+    {
+      "id": "THR-02",
+      "title": "Login 20/min per IP across different emails (password spraying)",
+      "area": "throttle",
+      "card_status": "NOW",
+      "expected": "429 from request #21",
+      "actual": "first 429 at request #21 (docs: 20/min/IP)",
+      "result": "PASS",
+      "ms": 4907
+    },
+    {
+      "id": "THR-03",
+      "title": "Register 10 per IP per hour",
+      "area": "throttle",
+      "card_status": "NOW",
+      "expected": "201 x10 then 429",
+      "actual": "codes=[201, 201, 201, 201, 201, 201, 201, 201, 201, 201, 429, 429]",
+      "result": "PASS",
+      "ms": 2238
+    },
+    {
+      "id": "THR-04",
+      "title": "Public read endpoints (/api/mentors, profile, slots): 60/min per IP -> 429",
+      "area": "throttle",
+      "card_status": "NOW",
+      "expected": "60 x 200 then 429",
+      "actual": "200s=60 429s=3",
+      "result": "PASS",
+      "ms": 797
+    },
+    {
+      "id": "THR-05",
+      "title": "429 body is the friendly JSON message and carries Retry-After",
+      "area": "throttle",
+      "card_status": "NOW",
+      "expected": "ok",
+      "actual": "429 58 {'message': 'Too many attempts. Try again in 58 seconds.'}",
+      "result": "PASS",
+      "ms": 631
+    },
+    {
+      "id": "BKG-01",
+      "title": "Mentee books an open slot -> slot becomes booked, appears in both agendas",
+      "area": "booking/ui",
+      "card_status": "WAITING card 06",
+      "expected": "201; slot.status=booked",
+      "actual": "not executable on current main",
+      "result": "BLOCKED",
+      "ms": 0
+    },
+    {
+      "id": "BKG-02",
+      "title": "Double booking: two mentees book the same slot concurrently -> exactly one 201, other 409",
+      "area": "booking/ui",
+      "card_status": "WAITING card 06",
+      "expected": "1x201, 1x409, DB has one booking",
+      "actual": "not executable on current main",
+      "result": "BLOCKED",
+      "ms": 0
+    },
+    {
+      "id": "BKG-03",
+      "title": "Same mentee books two overlapping slots from different mentors",
+      "area": "booking/ui",
+      "card_status": "WAITING card 06",
+      "expected": "per card 06/21 rule",
+      "actual": "not executable on current main",
+      "result": "BLOCKED",
+      "ms": 0
+    },
+    {
+      "id": "BKG-04",
+      "title": "Mentor cannot book; mentee cannot create slots; guest cannot book",
+      "area": "booking/ui",
+      "card_status": "WAITING card 06",
+      "expected": "403/403/401",
+      "actual": "not executable on current main",
+      "result": "BLOCKED",
+      "ms": 0
+    },
+    {
+      "id": "BKG-05",
+      "title": "Book a slot that already started / was deleted / is unknown",
+      "area": "booking/ui",
+      "card_status": "WAITING card 06",
+      "expected": "409/404/404",
+      "actual": "not executable on current main",
+      "result": "BLOCKED",
+      "ms": 0
+    },
+    {
+      "id": "BKG-06",
+      "title": "Cancel booking by mentee and by mentor frees the slot; third party gets 403; cancelling twice is idempotent or 409",
+      "area": "booking/ui",
+      "card_status": "WAITING card 06/21",
+      "expected": "per card 21 rule",
+      "actual": "not executable on current main",
+      "result": "BLOCKED",
+      "ms": 0
+    },
+    {
+      "id": "BKG-07",
+      "title": "Booked slot cannot be moved/deleted (409) - needs a booking to exist",
+      "area": "booking/ui",
+      "card_status": "WAITING card 06",
+      "expected": "409",
+      "actual": "not executable on current main",
+      "result": "BLOCKED",
+      "ms": 0
+    },
+    {
+      "id": "UI-AGENDA",
+      "title": "Agenda calendar: slots shown in the mentor's zone across DST and midnight",
+      "area": "booking/ui",
+      "card_status": "WAITING card 10",
+      "expected": "UI",
+      "actual": "not executable on current main",
+      "result": "BLOCKED",
+      "ms": 0
+    },
+    {
+      "id": "UI-SEARCH",
+      "title": "Search + booking screens",
+      "area": "booking/ui",
+      "card_status": "WAITING card 11",
+      "expected": "UI",
+      "actual": "not executable on current main",
+      "result": "BLOCKED",
+      "ms": 0
+    },
+    {
+      "id": "UI-SESSIONS",
+      "title": "My sessions list and cancel",
+      "area": "booking/ui",
+      "card_status": "WAITING card 12",
+      "expected": "UI",
+      "actual": "not executable on current main",
+      "result": "BLOCKED",
+      "ms": 0
+    }
+  ]
+}

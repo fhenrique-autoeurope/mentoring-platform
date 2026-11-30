@@ -1,0 +1,933 @@
+
+##### RESET before phase 1 accounts
+reset exit=0
+[guest] GET /sanctum/csrf-cookie 
+  -> 204 
+[ana] GET /sanctum/csrf-cookie 
+  -> 204 
+[ana] POST /api/register {"name": "Ana Mentor", "email": "Ana@Example.com", "password": "***", "password_confirmation": "***", "role": "mentor", "timezone": "Europe/Lisbon"}
+  -> 201 {"data":{"id":1,"name":"Ana Mentor","email":"ana@example.com","role":"mentor","timezone":"Europe\/Lisbon","created_at":"2026-11-30T11:53:51Z"}}
+=== AUTH-01 Register mentor returns 201 and signs in; email stored lowercase -> PASS | 201 {'data': {'id': 1, 'name': 'Ana Mentor', 'email': 'ana@example.com', 'role': 'mentor', 'timezone': 'Europe/Lisbon', 'created_at': '2026-11-30T11:53:51Z'}}
+[bia] GET /sanctum/csrf-cookie 
+  -> 204 
+[bia] POST /api/register {"name": "Bia Mentee", "email": "bia@example.com", "password": "***", "password_confirmation": "***", "role": "mentee", "timezone": "America/Sao_Paulo"}
+  -> 201 {"data":{"id":2,"name":"Bia Mentee","email":"bia@example.com","role":"mentee","timezone":"America\/Sao_Paulo","created_at":"2026-11-30T11:53:51Z"}}
+=== AUTH-02 Register mentee returns 201 -> PASS | 201
+[ana] GET /api/user 
+  -> 200 {"data":{"id":1,"name":"Ana Mentor","email":"ana@example.com","role":"mentor","timezone":"Europe\/Lisbon","created_at":"2026-11-30T11:53:51Z"}}
+=== AUTH-03 Session restored by GET /api/user after register -> PASS | 200
+[dup] GET /sanctum/csrf-cookie 
+  -> 204 
+[dup] POST /api/register {"name": "X", "email": "ANA@example.com", "password": "***", "password_confirmation": "***", "role": "mentee", "timezone": "UTC"}
+  -> 422 {"message":"The email has already been taken.","errors":{"email":["The email has already been taken."]}}
+=== AUTH-04 Duplicate email is rejected case-insensitively -> PASS | 422 {'message': 'The email has already been taken.', 'errors': {'email': ['The email has already been taken.']}}
+[v] GET /sanctum/csrf-cookie 
+  -> 204 
+[v] POST /api/register {"name": "X", "email": "v31907@example.com", "password": "***", "password_confirmation": "***", "role": "admin", "timezone": "UTC"}
+  -> 422 {"message":"The selected role is invalid.","errors":{"role":["The selected role is invalid."]}}
+=== AUTH-05 Invalid role rejected -> PASS | 422 {'message': 'The selected role is invalid.', 'errors': {'role': ['The selected role is invalid.']}}
+[v] GET /sanctum/csrf-cookie 
+  -> 204 
+[v] POST /api/register {"name": "X", "email": "v31924@example.com", "password": "***", "password_confirmation": "***", "role": "mentee", "timezone": "Mars/Base"}
+  -> 422 {"message":"The timezone field must be a valid timezone.","errors":{"timezone":["The timezone field must be a valid timezone."]}}
+=== AUTH-06 Invalid time zone rejected -> PASS | 422 {'message': 'The timezone field must be a valid timezone.', 'errors': {'timezone': ['The timezone field must be a valid timezone.']}}
+[pw] GET /sanctum/csrf-cookie 
+  -> 204 
+[pw] POST /api/register {"name": "X", "email": "p1@example.com", "password": "short", "password_confirmation": "short", "role": "mentee", "timezone": "UTC"}
+  -> 422 {"message":"The password field must be at least 8 characters.","errors":{"password":["The password field must be at least 8 characters."]}}
+=== AUTH-07 Password shorter than 8 rejected -> PASS | 422 short
+[pw] GET /sanctum/csrf-cookie 
+  -> 204 
+[pw] POST /api/register {"name": "X", "email": "p2@example.com", "password": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "password_confirmation": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "role": "mentee", "timezone": "UTC"}
+  -> 422 {"message":"The password may not be longer than 72 bytes (accented letters and symbols can use 2\u20134 bytes each).","errors":{"password":["The password may not be longer than 72 bytes (accented letters and symbols can use 2\u20134 bytes each)."]}}
+=== AUTH-08 Password over 72 bytes rejected (80 ASCII chars) -> PASS | 422 80 bytes
+[pw] GET /sanctum/csrf-cookie 
+  -> 204 
+[pw] POST /api/register {"name": "X", "email": "p3@example.com", "password": "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9", "password_confirmation": "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9", "role": "mentee", "timezone": "UTC"}
+  -> 422 {"message":"The password may not be longer than 72 bytes (accented letters and symbols can use 2\u20134 bytes each).","errors":{"password":["The password may not be longer than 72 bytes (accented letters and symbols can use 2\u20134 bytes each)."]}}
+=== AUTH-09 Password over 72 BYTES rejected even if under 72 chars (40 x 'é' = 80 bytes) -> PASS | 422 80 bytes in 40 chars
+[pm] GET /sanctum/csrf-cookie 
+  -> 204 
+[pm] POST /api/register {"name": "X", "email": "p4@example.com", "password": "***", "password_confirmation": "different-1", "role": "mentee", "timezone": "UTC"}
+  -> 422 {"message":"The password field confirmation does not match.","errors":{"password":["The password field confirmation does not match."]}}
+=== AUTH-10 Password mismatch rejected -> PASS | 422
+[mass] GET /sanctum/csrf-cookie 
+  -> 204 
+[mass] POST /api/register {"name": "Mass", "email": "mass@example.com", "password": "***", "password_confirmation": "***", "role": "mentee", "timezone": "UTC", "id": 999, "is_admin": true, "email_verified_at": "2020-01-01"}
+  -> 201 {"data":{"id":3,"name":"Mass","email":"mass@example.com","role":"mentee","timezone":"UTC","created_at":"2026-11-30T11:53:52Z"}}
+=== SEC-01 Mass assignment: extra id/is_admin ignored on register -> PASS | 201 {'data': {'id': 3, 'name': 'Mass', 'email': 'mass@example.com', 'role': 'mentee', 'timezone': 'UTC', 'created_at': '2026-11-30T11:53:52Z'}}
+
+##### THROTTLE CACHE RESET before SEC-02 (register limit is 10/h/IP)
+[xss] GET /sanctum/csrf-cookie 
+  -> 204 
+[xss] POST /api/register {"name": "<script>alert(1)</script>", "email": "xss@example.com", "password": "***", "password_confirmation": "***", "role": "mentee", "timezone": "UTC"}
+  -> 201 {"data":{"id":4,"name":"<script>alert(1)<\/script>","email":"xss@example.com","role":"mentee","timezone":"UTC","created_at":"2026-11-30T11:53:53Z"}}
+=== SEC-02 HTML in name is accepted/rejected without server error (escaping is the SPA's job, see UI-05) -> PASS | 201 name echoed as plain JSON string (SPA must escape): {'data': {'id': 4, 'name': '<script>alert(1)</script>', 'email': 'xss@example.com', 'role': 'mentee', 'timezone': 'UTC', 'created_at': '2026-11-30T11:53:53Z'}}
+[ana] GET /api/user 
+  -> 200 {"data":{"id":1,"name":"Ana Mentor","email":"ana@example.com","role":"mentor","timezone":"Europe\/Lisbon","created_at":"2026-11-30T11:53:51Z"}}
+[guest] GET /api/user 
+  -> 401 {"message":"Unauthenticated."}
+=== AUTH-11 GET /api/user as guest -> 401 with JSON -> PASS | 401
+[bia] PATCH /api/user {"role": "mentor"}
+  -> 422 {"message":"The role cannot be changed.","errors":{"role":["The role cannot be changed."]}}
+[bia] PATCH /api/user {"role": null}
+  -> 422 {"message":"The role cannot be changed.","errors":{"role":["The role cannot be changed."]}}
+[bia] PATCH /api/user {"role": ""}
+  -> 422 {"message":"The role cannot be changed.","errors":{"role":["The role cannot be changed."]}}
+[bia] GET /api/user 
+  -> 200 {"data":{"id":2,"name":"Bia Mentee","email":"bia@example.com","role":"mentee","timezone":"America\/Sao_Paulo","created_at":"2026-11-30T11:53:51Z"}}
+=== AUTH-12 Role cannot be changed (value, null, empty all 422) - privilege escalation guard -> PASS | [422, 422, 422] role=mentee
+[bia] PATCH /api/user {"timezone": "Asia/Calcutta"}
+  -> 200 {"data":{"id":2,"name":"Bia Mentee","email":"bia@example.com","role":"mentee","timezone":"Asia\/Calcutta","created_at":"2026-11-30T11:53:51Z"}}
+[bia] PATCH /api/user {"timezone": "America/Sao_Paulo", "name": "Bia M."}
+  -> 200 {"data":{"id":2,"name":"Bia M.","email":"bia@example.com","role":"mentee","timezone":"America\/Sao_Paulo","created_at":"2026-11-30T11:53:51Z"}}
+[bia] PATCH /api/user {"timezone": "Nowhere/City"}
+  -> 422 {"message":"The timezone field must be a valid timezone.","errors":{"timezone":["The timezone field must be a valid timezone."]}}
+=== AUTH-13 PATCH /api/user changes name and timezone (legacy alias accepted, invalid rejected) -> PASS | 200 200 422
+[bia] PATCH /api/user {"email": "hacker@example.com"}
+  -> 200 {"data":{"id":2,"name":"Bia M.","email":"bia@example.com","role":"mentee","timezone":"America\/Sao_Paulo","created_at":"2026-11-30T11:53:51Z"}}
+[bia] GET /api/user 
+  -> 200 {"data":{"id":2,"name":"Bia M.","email":"bia@example.com","role":"mentee","timezone":"America\/Sao_Paulo","created_at":"2026-11-30T11:53:51Z"}}
+=== AUTH-14 Email cannot be changed through PATCH /api/user (not in v1) -> PASS | PATCH 200, email now bia@example.com
+[nocsrf] POST /api/login {"email": "bia@example.com", "password": "***"}
+  -> 419 {     "message": "CSRF token mismatch.",     "exception": "Symfony\\Component\\HttpKernel\\Exception\\HttpException",     "file": "/var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php",     "line": 779,     "trace": [         {             "file": "/var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php",             "line": 721,             "function": "prepareException",             "class": "Illuminate\\Foundation\\Exceptions\\Handler",             "type": "->"         },         {             "file": "/var/www/html/vendor/l
+=== SEC-03 POST without CSRF token -> 419 -> PASS | 419
+[evil] GET /sanctum/csrf-cookie 
+  -> 204 
+[evil] POST /api/login {"email": "bia@example.com", "password": "***"}
+  -> 400 {"message":"Session login is only available to the SPA origin (see SANCTUM_STATEFUL_DOMAINS)."}
+=== SEC-04 Login without SPA Origin/Referer is refused (400 per docs, 419 also acceptable) -> PASS | 400 {'message': 'Session login is only available to the SPA origin (see SANCTUM_STATEFUL_DOMAINS).'}
+[l1] GET /sanctum/csrf-cookie 
+  -> 204 
+[l1] POST /api/login {"email": "BIA@example.com", "password": "***"}
+  -> 200 {"data":{"id":2,"name":"Bia M.","email":"bia@example.com","role":"mentee","timezone":"America\/Sao_Paulo","created_at":"2026-11-30T11:53:51Z"}}
+[l2] GET /sanctum/csrf-cookie 
+  -> 204 
+[l2] POST /api/login {"email": "bia@example.com", "password": "nope-nope-1"}
+  -> 422 {"message":"These credentials do not match our records.","errors":{"email":["These credentials do not match our records."]}}
+[l3] GET /sanctum/csrf-cookie 
+  -> 204 
+[l3] POST /api/login {"email": "nobody@example.com", "password": "nope-nope-1"}
+  -> 422 {"message":"These credentials do not match our records.","errors":{"email":["These credentials do not match our records."]}}
+=== AUTH-15 Login works (email case-insensitive); wrong password and unknown email give identical 422 (no user enumeration) -> PASS | ok=200 wrong=422 unknown=422 same_msg=True
+[sqli] GET /sanctum/csrf-cookie 
+  -> 204 
+[sqli] POST /api/login {"email": "' OR 1=1 --", "password": "x"}
+  -> 422 {"message":"The email field must be a valid email address.","errors":{"email":["The email field must be a valid email address."]}}
+[sqli2] GET /sanctum/csrf-cookie 
+  -> 204 
+[sqli2] POST /api/login {"email": "bia@example.com' --", "password": "x"}
+  -> 422 {"message":"The email field must be a valid email address.","errors":{"email":["The email field must be a valid email address."]}}
+=== SEC-05 SQL-injection strings in login email -> 422, never 200/500 -> PASS | 422 422
+[lo] GET /sanctum/csrf-cookie 
+  -> 204 
+[lo] POST /api/login {"email": "bia@example.com", "password": "***"}
+  -> 200 {"data":{"id":2,"name":"Bia M.","email":"bia@example.com","role":"mentee","timezone":"America\/Sao_Paulo","created_at":"2026-11-30T11:53:51Z"}}
+[lo] POST /api/logout 
+  -> 204 
+[lo] GET /api/user 
+  -> 401 {"message":"Unauthenticated."}
+[replay] GET /api/user 
+  -> 401 {"message":"Unauthenticated."}
+=== AUTH-16 Logout -> 204; session unusable afterwards, also when the old cookie is replayed -> PASS | logout=204 after=401 replayed-cookie=401
+[guest] POST /api/logout 
+  -> 401 {"message":"Unauthenticated."}
+=== AUTH-17 Logout as guest -> 401 -> PASS | 401
+
+##### RESET before phase 2 profiles
+reset exit=0
+[ana] GET /sanctum/csrf-cookie 
+  -> 204 
+[ana] POST /api/register {"name": "Ana Mentor", "email": "ana@example.com", "password": "***", "password_confirmation": "***", "role": "mentor", "timezone": "Europe/Lisbon"}
+  -> 201 {"data":{"id":1,"name":"Ana Mentor","email":"ana@example.com","role":"mentor","timezone":"Europe\/Lisbon","created_at":"2026-11-30T11:53:56Z"}}
+[bia] GET /sanctum/csrf-cookie 
+  -> 204 
+[bia] POST /api/register {"name": "Bia Mentee", "email": "bia@example.com", "password": "***", "password_confirmation": "***", "role": "mentee", "timezone": "America/Sao_Paulo"}
+  -> 201 {"data":{"id":2,"name":"Bia Mentee","email":"bia@example.com","role":"mentee","timezone":"America\/Sao_Paulo","created_at":"2026-11-30T11:53:56Z"}}
+[carl] GET /sanctum/csrf-cookie 
+  -> 204 
+[carl] POST /api/register {"name": "Carl Mentor", "email": "carl@example.com", "password": "***", "password_confirmation": "***", "role": "mentor", "timezone": "Asia/Tokyo"}
+  -> 201 {"data":{"id":3,"name":"Carl Mentor","email":"carl@example.com","role":"mentor","timezone":"Asia\/Tokyo","created_at":"2026-11-30T11:53:56Z"}}
+[guest] GET /sanctum/csrf-cookie 
+  -> 204 
+[ana] GET /api/user 
+  -> 200 {"data":{"id":1,"name":"Ana Mentor","email":"ana@example.com","role":"mentor","timezone":"Europe\/Lisbon","created_at":"2026-11-30T11:53:56Z"}}
+[bia] GET /api/user 
+  -> 200 {"data":{"id":2,"name":"Bia Mentee","email":"bia@example.com","role":"mentee","timezone":"America\/Sao_Paulo","created_at":"2026-11-30T11:53:56Z"}}
+[carl] GET /api/user 
+  -> 200 {"data":{"id":3,"name":"Carl Mentor","email":"carl@example.com","role":"mentor","timezone":"Asia\/Tokyo","created_at":"2026-11-30T11:53:56Z"}}
+[ana] GET /api/profile 
+  -> 200 {"data":{"user_id":1,"name":"Ana Mentor","role":"mentor","bio":null,"skills":[],"experience_level":null,"links":[],"avatar_url":null,"hourly_price_cents":null,"currency":"EUR","timezone":"Europe\/Lisbon","updated_at":"2026-11-30T11:53:56Z","missing_fields":["bio","skills","experience_level","links","avatar_url","hourly_price_cents"]}}
+=== PRF-01 Own profile exists from registration with missing_fields -> PASS | ['bio', 'skills', 'experience_level', 'links', 'avatar_url', 'hourly_price_cents']
+[ana] PATCH /api/profile {"bio": "Backend dev", "skills": ["Laravel", "PHP"], "experience_level": "senior", "hourly_price_cents": 4500, "avatar_url": "https://example.com/a.png", "links": [{"label": "GH", "url": "https://github.com/ana"}]}
+  -> 200 {"data":{"user_id":1,"name":"Ana Mentor","role":"mentor","bio":"Backend dev","skills":["laravel","php"],"experience_level":"senior","links":[{"label":"GH","url":"https:\/\/github.com\/ana"}],"avatar_url":"https:\/\/example.com\/a.png","hourly_price_cents":4500,"currency":"EUR","timezone":"Europe\/Lisbon","updated_at":"2026-11-30T11:53:56Z","missing_fields":[]}}
+=== PRF-02 PATCH full profile; skills lowercased in order; missing_fields empty -> PASS | 200
+[ana] PATCH /api/profile {"bio": "New bio"}
+  -> 200 {"data":{"user_id":1,"name":"Ana Mentor","role":"mentor","bio":"New bio","skills":["laravel","php"],"experience_level":"senior","links":[{"label":"GH","url":"https:\/\/github.com\/ana"}],"avatar_url":"https:\/\/example.com\/a.png","hourly_price_cents":4500,"currency":"EUR","timezone":"Europe\/Lisbon","updated_at":"2026-11-30T11:53:56Z","missing_fields":[]}}
+=== PRF-03 PATCH is partial (other fields kept) -> PASS | 200
+[ana] PUT /api/profile {"bio": "Only bio"}
+  -> 200 {"data":{"user_id":1,"name":"Ana Mentor","role":"mentor","bio":"Only bio","skills":[],"experience_level":null,"links":[],"avatar_url":null,"hourly_price_cents":null,"currency":"EUR","timezone":"Europe\/Lisbon","updated_at":"2026-11-30T11:53:56Z","missing_fields":["skills","experience_level","links","avatar_url","hourly_price_cents"]}}
+=== PRF-04 PUT replaces: omitted fields cleared -> PASS | 200
+[ana] PATCH /api/profile {"bio": "Backend dev", "skills": ["Laravel", "PHP"], "experience_level": "senior", "hourly_price_cents": 4500, "avatar_url": "https://example.com/a.png", "links": [{"label": "GH", "url": "https://github.com/ana"}]}
+  -> 200 {"data":{"user_id":1,"name":"Ana Mentor","role":"mentor","bio":"Backend dev","skills":["laravel","php"],"experience_level":"senior","links":[{"label":"GH","url":"https:\/\/github.com\/ana"}],"avatar_url":"https:\/\/example.com\/a.png","hourly_price_cents":4500,"currency":"EUR","timezone":"Europe\/Lisbon","updated_at":"2026-11-30T11:53:56Z","missing_fields":[]}}
+[ana] PATCH /api/profile {"hourly_price_cents": "4500"}
+  -> 422 {"message":"The hourly price cents field must be an integer.","errors":{"hourly_price_cents":["The hourly price cents field must be an integer."]}}
+[ana] PATCH /api/profile {"hourly_price_cents": true}
+  -> 422 {"message":"The hourly price cents field must be an integer.","errors":{"hourly_price_cents":["The hourly price cents field must be an integer."]}}
+[ana] PATCH /api/profile {"hourly_price_cents": 45.5}
+  -> 422 {"message":"The hourly price cents field must be an integer.","errors":{"hourly_price_cents":["The hourly price cents field must be an integer."]}}
+[ana] PATCH /api/profile {"hourly_price_cents": 4500.0}
+  -> 422 {"message":"The hourly price cents field must be an integer.","errors":{"hourly_price_cents":["The hourly price cents field must be an integer."]}}
+[ana] PATCH /api/profile {"hourly_price_cents": -1}
+  -> 422 {"message":"The hourly price cents field must be at least 0.","errors":{"hourly_price_cents":["The hourly price cents field must be at least 0."]}}
+[ana] PATCH /api/profile {"hourly_price_cents": 1000001}
+  -> 422 {"message":"The hourly price cents field must not be greater than 1000000.","errors":{"hourly_price_cents":["The hourly price cents field must not be greater than 1000000."]}}
+[ana] PATCH /api/profile {"hourly_price_cents": 0}
+  -> 200 {"data":{"user_id":1,"name":"Ana Mentor","role":"mentor","bio":"Backend dev","skills":["laravel","php"],"experience_level":"senior","links":[{"label":"GH","url":"https:\/\/github.com\/ana"}],"avatar_url":"https:\/\/example.com\/a.png","hourly_price_cents":0,"currency":"EUR","timezone":"Europe\/Lisbon","updated_at":"2026-11-30T11:53:56Z","missing_fields":[]}}
+[ana] PATCH /api/profile {"hourly_price_cents": 1000000}
+  -> 200 {"data":{"user_id":1,"name":"Ana Mentor","role":"mentor","bio":"Backend dev","skills":["laravel","php"],"experience_level":"senior","links":[{"label":"GH","url":"https:\/\/github.com\/ana"}],"avatar_url":"https:\/\/example.com\/a.png","hourly_price_cents":1000000,"currency":"EUR","timezone":"Europe\/Lisbon","updated_at":"2026-11-30T11:53:56Z","missing_fields":[]}}
+[ana] PATCH /api/profile {"hourly_price_cents": 4500}
+  -> 200 {"data":{"user_id":1,"name":"Ana Mentor","role":"mentor","bio":"Backend dev","skills":["laravel","php"],"experience_level":"senior","links":[{"label":"GH","url":"https:\/\/github.com\/ana"}],"avatar_url":"https:\/\/example.com\/a.png","hourly_price_cents":4500,"currency":"EUR","timezone":"Europe\/Lisbon","updated_at":"2026-11-30T11:53:56Z","missing_fields":[]}}
+=== PRF-05 Price must be a JSON integer 0..1,000,000 (string/bool/float/negative/over-max -> 422; boundaries OK) -> PASS | {'string': 422, 'bool': 422, 'float': 422, 'float-int': 422, 'negative': 422, 'too big': 422} boundaries(0,1000000)=[200, 200]
+[bia] PATCH /api/profile {"hourly_price_cents": 100}
+  -> 422 {"message":"Only mentors have an hourly price.","errors":{"hourly_price_cents":["Only mentors have an hourly price."]}}
+[bia] PATCH /api/profile {"hourly_price_cents": null}
+  -> 200 {"data":{"user_id":2,"name":"Bia Mentee","role":"mentee","bio":null,"skills":[],"experience_level":null,"links":[],"avatar_url":null,"hourly_price_cents":null,"currency":null,"timezone":"America\/Sao_Paulo","updated_at":"2026-11-30T11:53:56Z","missing_fields":["bio","skills","experience_level","links","avatar_url"]}}
+=== PRF-06 Mentee cannot set hourly price (422); null is ignored -> PASS | 422 200
+[ana] PATCH /api/profile {"avatar_url": "http://x.com/a.png"}
+  -> 422 {"message":"The avatar url field must be a valid URL.","errors":{"avatar_url":["The avatar url field must be a valid URL."]}}
+[ana] PATCH /api/profile {"avatar_url": "javascript:alert(1)"}
+  -> 422 {"message":"The avatar url field must be a valid URL.","errors":{"avatar_url":["The avatar url field must be a valid URL."]}}
+[ana] PATCH /api/profile {"links": [{"label": "x", "url": "javascript:alert(1)"}]}
+  -> 422 {"message":"The links.0.url field must be a valid URL.","errors":{"links.0.url":["The links.0.url field must be a valid URL."]}}
+[ana] PATCH /api/profile {"links": [{"label": "x", "url": "data:text/html,<script>1</script>"}]}
+  -> 422 {"message":"The links.0.url field must be a valid URL.","errors":{"links.0.url":["The links.0.url field must be a valid URL."]}}
+[ana] PATCH /api/profile {"links": [{"label": "x", "url": "https://a.com/0"}, {"label": "x", "url": "https://a.com/1"}, {"label": "x", "url": "https://a.com/2"}, {"label": "x", "url": "https://a.com/3"}, {"label": "x", "url": "https://a.com/4"}, {"label": "x", "url": "https://a.com/5"}]}
+  -> 422 {"message":"The links field must not have more than 5 items.","errors":{"links":["The links field must not have more than 5 items."]}}
+[ana] PATCH /api/profile {"links": [{"label": "x", "url": "https://a.com", "evil": 1}]}
+  -> 422 {"message":"The links.0 field must be an array.","errors":{"links.0":["The links.0 field must be an array."]}}
+[ana] PATCH /api/profile {"skills": ["php", "PHP"]}
+  -> 422 {"message":"The skills.0 field has a duplicate value. (and 1 more error)","errors":{"skills.0":["The skills.0 field has a duplicate value."],"skills.1":["The skills.1 field has a duplicate value."]}}
+[ana] PATCH /api/profile {"skills": ["s0", "s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8", "s9", "s10", "s11", "s12", "s13", "s14", "s15", "s16", "s17", "s18", "s19", "s20"]}
+  -> 422 {"message":"The skills field must not have more than 20 items.","errors":{"skills":["The skills field must not have more than 20 items."]}}
+[ana] PATCH /api/profile {"skills": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"]}
+  -> 422 {"message":"The skills.0 field must not be greater than 50 characters.","errors":{"skills.0":["The skills.0 field must not be greater than 50 characters."]}}
+[ana] PATCH /api/profile {"skills": {"a": "b"}}
+  -> 422 {"message":"The skills must be a JSON array (a list), not an object.","errors":{"skills":["The skills must be a JSON array (a list), not an object."]}}
+[ana] PATCH /api/profile {"experience_level": "guru"}
+  -> 422 {"message":"The selected experience level is invalid.","errors":{"experience_level":["The selected experience level is invalid."]}}
+[ana] PATCH /api/profile {"bio": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}
+  -> 422 {"message":"The bio field must not be greater than 2000 characters.","errors":{"bio":["The bio field must not be greater than 2000 characters."]}}
+=== PRF-07 Profile validation: https-only URLs, javascript:/data: rejected, size limits, duplicates, bad enum -> PASS | all 422
+[ana] PATCH /api/profile {"bio": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}
+  -> 200 {"data":{"user_id":1,"name":"Ana Mentor","role":"mentor","bio":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+[ana] PATCH /api/profile {"bio": "<img src=x onerror=alert(1)> 'quote\" \u00e9\u4e2d"}
+  -> 200 {"data":{"user_id":1,"name":"Ana Mentor","role":"mentor","bio":"<img src=x onerror=alert(1)> 'quote\" \u00e9\u4e2d","skills":["laravel","php"],"experience_level":"senior","links":[{"label":"GH","url":"https:\/\/github.com\/ana"}],"avatar_url":"https:\/\/example.com\/a.png","hourly_price_cents":4500,"currency":"EUR","timezone":"Europe\/Lisbon","updated_at":"2026-11-30T11:53:57Z","missing_fields":[]}}
+[ana] PATCH /api/profile {"bio": "Backend dev"}
+  -> 200 {"data":{"user_id":1,"name":"Ana Mentor","role":"mentor","bio":"Backend dev","skills":["laravel","php"],"experience_level":"senior","links":[{"label":"GH","url":"https:\/\/github.com\/ana"}],"avatar_url":"https:\/\/example.com\/a.png","hourly_price_cents":4500,"currency":"EUR","timezone":"Europe\/Lisbon","updated_at":"2026-11-30T11:53:57Z","missing_fields":[]}}
+=== PRF-08 Bio boundary 2000 ok; HTML/unicode stored verbatim -> PASS | 2000 chars ok=200; markup stored verbatim (SPA must escape; see UI-05)
+[guest] GET /api/users/1/profile 
+  -> 200 {"data":{"user_id":1,"name":"Ana Mentor","role":"mentor","bio":"Backend dev","skills":["laravel","php"],"experience_level":"senior","links":[{"label":"GH","url":"https:\/\/github.com\/ana"}],"avatar_url":"https:\/\/example.com\/a.png","hourly_price_cents":4500,"currency":"EUR","timezone":"Europe\/Lisbon","updated_at":"2026-11-30T11:53:57Z","upcoming_slots":[]}}
+=== PRF-09 Public mentor profile visible to guests; no email, no missing_fields -> PASS | 200
+[guest] GET /api/users/2/profile 
+  -> 404 {     "message": "Profile not found.",     "exception": "Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException",     "file": "/var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Application.php",     "line": 1445,     "trace": [         {             "file": "/var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/helpers.php",             "line": 67,             "function": "abort",             "class": "Illuminate\\Foundation\\Application",             "type": "->"         },         {             "file": "/var/www/html/app/Http/Controllers/Api/Profile/Public
+[guest] GET /api/users/99999/profile 
+  -> 404 {     "message": "Profile not found.",     "exception": "Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException",     "file": "/var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Application.php",     "line": 1445,     "trace": [         {             "file": "/var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/helpers.php",             "line": 67,             "function": "abort",             "class": "Illuminate\\Foundation\\Application",             "type": "->"         },         {             "file": "/var/www/html/app/Http/Controllers/Api/Profile/Public
+[ana] GET /api/users/2/profile 
+  -> 200 {"data":{"user_id":2,"name":"Bia Mentee","role":"mentee","bio":null,"skills":[],"experience_level":null,"links":[],"avatar_url":null,"hourly_price_cents":null,"currency":null,"timezone":"America\/Sao_Paulo","updated_at":"2026-11-30T11:53:56Z"}}
+=== PRF-10 Mentee profile: guests get 404 identical to unknown id (no probing); signed-in users see it -> PASS | guest->mentee 404, unknown 404, same body=True, signed-in 200
+[guest] GET /api/users/abc/profile 
+  -> 404 {     "message": "The route api/users/abc/profile could not be found.",     "exception": "Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException",     "file": "/var/www/html/vendor/laravel/framework/src/Illuminate/Routing/AbstractRouteCollection.php",     "line": 44,     "trace": [         {             "file": "/var/www/html/vendor/laravel/framework/src/Illuminate/Routing/RouteCollection.php",             "line": 207,             "function": "handleMatchedRoute",             "class": "Illuminate\\Routing\\AbstractRouteCollection",             "type": "->"         },         {       
+=== PRF-11 Non-numeric profile id -> 404, not 500 -> PASS | 404
+[guest] GET /api/profile 
+  -> 401 {"message":"Unauthenticated."}
+=== PRF-12 Guest on /api/profile -> 401 -> PASS | 401
+
+##### RESET before phase 3 slots
+reset exit=0
+[ana] GET /sanctum/csrf-cookie 
+  -> 204 
+[ana] POST /api/register {"name": "Ana Mentor", "email": "ana@example.com", "password": "***", "password_confirmation": "***", "role": "mentor", "timezone": "Europe/Lisbon"}
+  -> 201 {"data":{"id":1,"name":"Ana Mentor","email":"ana@example.com","role":"mentor","timezone":"Europe\/Lisbon","created_at":"2026-11-30T11:53:58Z"}}
+[bia] GET /sanctum/csrf-cookie 
+  -> 204 
+[bia] POST /api/register {"name": "Bia Mentee", "email": "bia@example.com", "password": "***", "password_confirmation": "***", "role": "mentee", "timezone": "America/Sao_Paulo"}
+  -> 201 {"data":{"id":2,"name":"Bia Mentee","email":"bia@example.com","role":"mentee","timezone":"America\/Sao_Paulo","created_at":"2026-11-30T11:53:58Z"}}
+[carl] GET /sanctum/csrf-cookie 
+  -> 204 
+[carl] POST /api/register {"name": "Carl Mentor", "email": "carl@example.com", "password": "***", "password_confirmation": "***", "role": "mentor", "timezone": "Asia/Tokyo"}
+  -> 201 {"data":{"id":3,"name":"Carl Mentor","email":"carl@example.com","role":"mentor","timezone":"Asia\/Tokyo","created_at":"2026-11-30T11:53:59Z"}}
+[dee] GET /sanctum/csrf-cookie 
+  -> 204 
+[dee] POST /api/register {"name": "Dee Mentor", "email": "dee@example.com", "password": "***", "password_confirmation": "***", "role": "mentor", "timezone": "UTC"}
+  -> 201 {"data":{"id":4,"name":"Dee Mentor","email":"dee@example.com","role":"mentor","timezone":"UTC","created_at":"2026-11-30T11:53:59Z"}}
+[guest] GET /sanctum/csrf-cookie 
+  -> 204 
+[ana] GET /api/user 
+  -> 200 {"data":{"id":1,"name":"Ana Mentor","email":"ana@example.com","role":"mentor","timezone":"Europe\/Lisbon","created_at":"2026-11-30T11:53:58Z"}}
+[ana] PATCH /api/profile {"skills": ["Laravel", "PHP"], "hourly_price_cents": 4500, "bio": "Backend dev"}
+  -> 200 {"data":{"user_id":1,"name":"Ana Mentor","role":"mentor","bio":"Backend dev","skills":["laravel","php"],"experience_level":null,"links":[],"avatar_url":null,"hourly_price_cents":4500,"currency":"EUR","timezone":"Europe\/Lisbon","updated_at":"2026-11-30T11:53:59Z","missing_fields":["experience_level","links","avatar_url"]}}
+[carl] PATCH /api/profile {"skills": ["Vue", "PHP"], "hourly_price_cents": 2000, "bio": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}
+  -> 200 {"data":{"user_id":3,"name":"Carl Mentor","role":"mentor","bio":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","skills":["vue","php"],"experience_level":null,"links":[],"avatar_url":null,"hourly_price_cents":2000,"currency":"EUR","timezone":"Asia\/Tokyo","updated_at":"2026-11-30T11:53:59Z","missing_fields":["experience_level","links","avatar_url"]}}
+[ana] POST /api/me/slots {"starts_at": "2026-12-14T10:00:00-03:00", "ends_at": "2026-12-14T11:30:00-03:00"}
+  -> 201 {"data":{"id":1,"mentor_id":1,"starts_at":"2026-12-14T13:00:00Z","ends_at":"2026-12-14T14:30:00Z","duration_minutes":90,"status":"open"}}
+=== SLT-01 Create slot sent with a -03:00 offset is stored as the same instant in UTC -> PASS | {'data': {'id': 1, 'mentor_id': 1, 'starts_at': '2026-12-14T13:00:00Z', 'ends_at': '2026-12-14T14:30:00Z', 'duration_minutes': 90, 'status': 'open'}}
+[ana] POST /api/me/slots {"starts_at": "2026-12-14T13:30:00Z", "ends_at": "2026-12-14T15:00:00Z"}
+  -> 422 {"message":"This overlaps your slot 1 (2026-12-14 13:00 to 2026-12-14 14:30 UTC).","errors":{"starts_at":["This overlaps your slot 1 (2026-12-14 13:00 to 2026-12-14 14:30 UTC)."]}}
+=== SLT-02 Overlapping slot (same mentor) rejected, message names conflicting slot -> PASS | This overlaps your slot 1 (2026-12-14 13:00 to 2026-12-14 14:30 UTC).
+[ana] POST /api/me/slots {"starts_at": "2026-12-14T14:30:00Z", "ends_at": "2026-12-14T15:30:00Z"}
+  -> 201 {"data":{"id":2,"mentor_id":1,"starts_at":"2026-12-14T14:30:00Z","ends_at":"2026-12-14T15:30:00Z","duration_minutes":60,"status":"open"}}
+=== SLT-03 Adjacent slots allowed (end is exclusive) -> PASS | 201
+[ana] POST /api/me/slots {"starts_at": "2026-12-14T22:00:00+09:00", "ends_at": "2026-12-14T23:30:00+09:00"}
+  -> 422 {"message":"This overlaps your slot 1 (2026-12-14 13:00 to 2026-12-14 14:30 UTC).","errors":{"starts_at":["This overlaps your slot 1 (2026-12-14 13:00 to 2026-12-14 14:30 UTC)."]}}
+=== SLT-04 Same instant in a different offset still overlaps -> PASS | 422
+[dee] POST /api/me/slots {"starts_at": "2026-12-14T13:00:00Z", "ends_at": "2026-12-14T14:30:00Z"}
+  -> 201 {"data":{"id":3,"mentor_id":4,"starts_at":"2026-12-14T13:00:00Z","ends_at":"2026-12-14T14:30:00Z","duration_minutes":90,"status":"open"}}
+=== SLT-05 Another mentor may take the same time (overlap is per mentor) -> PASS | 201
+[ana] POST /api/me/slots {"starts_at": "2026-12-17T10:00:00", "ends_at": "2026-12-17T10:00:00"}
+  -> 422 {"message":"The start time must be an ISO 8601 date-time with a time zone offset or Z, e.g. 2026-12-01T10:00:00+01:00. (and 1 more error)","errors":{"starts_at":["The start time must be an ISO 8601 date-time with a time zone offset or Z, e.g. 2026-12-01T10:00:00+01:00."],"ends_at":["The end time must be an ISO 8601 date-time with a time zone offset or Z, e.g. 2026-12-01T10:00:00+01:00."]}}
+[ana] POST /api/me/slots {"starts_at": "2026-12-17T10:00:30Z", "ends_at": "2026-12-17T11:00:00Z"}
+  -> 422 {"message":"The start must be on a whole minute.","errors":{"starts_at":["The start must be on a whole minute."]}}
+[ana] POST /api/me/slots {"starts_at": "2026-11-29T11:53:50Z", "ends_at": "2026-11-29T12:53:50Z"}
+  -> 422 {"message":"The start must be on a whole minute. (and 2 more errors)","errors":{"starts_at":["The start must be on a whole minute.","The start must be in the future."],"ends_at":["The end must be on a whole minute."]}}
+[ana] POST /api/me/slots {"starts_at": "2027-12-01T11:53:50Z", "ends_at": "2027-12-01T12:53:50Z"}
+  -> 422 {"message":"The start must be on a whole minute. (and 2 more errors)","errors":{"starts_at":["The start must be on a whole minute.","Slots can be published at most 365 days ahead."],"ends_at":["The end must be on a whole minute."]}}
+[ana] POST /api/me/slots {"starts_at": "2026-12-17T10:00:00Z", "ends_at": "2026-12-17T10:14:00Z"}
+  -> 422 {"message":"A slot must be at least 15 minutes long.","errors":{"ends_at":["A slot must be at least 15 minutes long."]}}
+[ana] POST /api/me/slots {"starts_at": "2026-12-17T10:00:00Z", "ends_at": "2026-12-17T22:01:00Z"}
+  -> 422 {"message":"A slot can be at most 720 minutes long.","errors":{"ends_at":["A slot can be at most 720 minutes long."]}}
+[ana] POST /api/me/slots {"starts_at": "2026-12-17T12:00:00Z", "ends_at": "2026-12-17T11:00:00Z"}
+  -> 422 {"message":"The end must be after the start.","errors":{"ends_at":["The end must be after the start."]}}
+[ana] POST /api/me/slots {"starts_at": "2026-12-17T10:00:00Z", "ends_at": "2026-12-17T10:00:00Z"}
+  -> 422 {"message":"The end must be after the start.","errors":{"ends_at":["The end must be after the start."]}}
+[ana] POST /api/me/slots {"starts_at": "tomorrow", "ends_at": "later"}
+  -> 422 {"message":"The start time must be an ISO 8601 date-time with a time zone offset or Z, e.g. 2026-12-01T10:00:00+01:00. (and 1 more error)","errors":{"starts_at":["The start time must be an ISO 8601 date-time with a time zone offset or Z, e.g. 2026-12-01T10:00:00+01:00."],"ends_at":["The end time must be an ISO 8601 date-time with a time zone offset or Z, e.g. 2026-12-01T10:00:00+01:00."]}}
+=== SLT-06 Slot validation: no offset, seconds, past, >365d, <15min, >12h, end<=start, garbage -> PASS | {'no offset': 422, 'seconds': 422, 'past': 422, '366 days': 422, '14 min': 422, '12h01': 422, 'end<start': 422, 'end==start': 422, 'garbage': 422}
+[ana] POST /api/me/slots {"starts_at": "2026-12-19T10:00:00Z", "ends_at": "2026-12-19T10:15:00Z"}
+  -> 201 {"data":{"id":4,"mentor_id":1,"starts_at":"2026-12-19T10:00:00Z","ends_at":"2026-12-19T10:15:00Z","duration_minutes":15,"status":"open"}}
+[ana] POST /api/me/slots {"starts_at": "2026-12-19T11:00:00Z", "ends_at": "2026-12-19T23:00:00Z"}
+  -> 201 {"data":{"id":5,"mentor_id":1,"starts_at":"2026-12-19T11:00:00Z","ends_at":"2026-12-19T23:00:00Z","duration_minutes":720,"status":"open"}}
+[ana] POST /api/me/slots {"starts_at": "2027-11-29T11:53:00Z", "ends_at": "2027-11-29T12:53:00Z"}
+  -> 201 {"data":{"id":6,"mentor_id":1,"starts_at":"2027-11-29T11:53:00Z","ends_at":"2027-11-29T12:53:00Z","duration_minutes":60,"status":"open"}}
+=== SLT-07 Boundaries accepted: exactly 15 min, exactly 12 h, 364 days ahead -> PASS | (201, 201, 201)
+[ana] POST /api/me/slots {"starts_at": "2027-03-28T00:30:00Z", "ends_at": "2027-03-28T02:00:00Z"}
+  -> 201 {"data":{"id":7,"mentor_id":1,"starts_at":"2027-03-28T00:30:00Z","ends_at":"2027-03-28T02:00:00Z","duration_minutes":90,"status":"open"}}
+=== DST-01 Slot spanning the next Lisbon DST change (2027-03-28T01:00:00Z) is stored by instant; duration is real elapsed time -> PASS | {'data': {'id': 7, 'mentor_id': 1, 'starts_at': '2027-03-28T00:30:00Z', 'ends_at': '2027-03-28T02:00:00Z', 'duration_minutes': 90, 'status': 'open'}}
+[ana] POST /api/me/slots {"starts_at": "2027-03-29T00:00:00+01:00", "ends_at": "2027-03-29T01:00:00+01:00"}
+  -> 201 {"data":{"id":8,"mentor_id":1,"starts_at":"2027-03-28T23:00:00Z","ends_at":"2027-03-29T00:00:00Z","duration_minutes":60,"status":"open"}}
+=== DST-02 Local-midnight slot in Lisbon after the change: UTC value is the local midnight converted with the new offset -> PASS | {'data': {'id': 8, 'mentor_id': 1, 'starts_at': '2027-03-28T23:00:00Z', 'ends_at': '2027-03-29T00:00:00Z', 'duration_minutes': 60, 'status': 'open'}}
+[ana] POST /api/me/slots {"starts_at": "2026-12-23T23:30:00Z", "ends_at": "2026-12-24T00:30:00Z"}
+  -> 201 {"data":{"id":9,"mentor_id":1,"starts_at":"2026-12-23T23:30:00Z","ends_at":"2026-12-24T00:30:00Z","duration_minutes":60,"status":"open"}}
+=== DST-03 Slot crossing UTC midnight keeps both days correct -> PASS | {'data': {'id': 9, 'mentor_id': 1, 'starts_at': '2026-12-23T23:30:00Z', 'ends_at': '2026-12-24T00:30:00Z', 'duration_minutes': 60, 'status': 'open'}}
+[guest] GET /api/mentors/1/slots 
+  -> 200 {"data":[{"id":1,"mentor_id":1,"starts_at":"2026-12-14T13:00:00Z","ends_at":"2026-12-14T14:30:00Z","duration_minutes":90,"status":"open"},{"id":2,"mentor_id":1,"starts_at":"2026-12-14T14:30:00Z","ends_at":"2026-12-14T15:30:00Z","duration_minutes":60,"status":"open"},{"id":4,"mentor_id":1,"starts_at":"2026-12-19T10:00:00Z","ends_at":"2026-12-19T10:15:00Z","duration_minutes":15,"status":"open"},{"id":5,"mentor_id":1,"starts_at":"2026-12-19T11:00:00Z","ends_at":"2026-12-19T23:00:00Z","duration_minutes":720,"status":"open"},{"id":9,"mentor_id":1,"starts_at":"2026-12-23T23:30:00Z","ends_at":"2026-1
+=== DST-04 API returns every instant in UTC ('Z') regardless of mentor zone or offset sent -> PASS | 8 slots, non-UTC=[]
+[ana] POST /api/me/slots {"starts_at": "2027-01-03T10:00:00Z", "ends_at": "2027-01-03T11:00:00Z"}
+  -> 201 {"data":{"id":10,"mentor_id":1,"starts_at":"2027-01-03T10:00:00Z","ends_at":"2027-01-03T11:00:00Z","duration_minutes":60,"status":"open"}}
+[ana] PATCH /api/me/slots/10 {"ends_at": "2027-01-03T12:00:00Z"}
+  -> 200 {"data":{"id":10,"mentor_id":1,"starts_at":"2027-01-03T10:00:00Z","ends_at":"2027-01-03T12:00:00Z","duration_minutes":120,"status":"open"}}
+[ana] PATCH /api/me/slots/10 {"status": "booked", "starts_at": "2027-01-03T10:00:00Z", "ends_at": "2027-01-03T12:00:00Z"}
+  -> 422 {"message":"The status changes only through booking.","errors":{"status":["The status changes only through booking."]}}
+[ana] PATCH /api/me/slots/10 {}
+  -> 422 {"message":"Send a new start time, end time or both. (and 1 more error)","errors":{"starts_at":["Send a new start time, end time or both."],"ends_at":["Send a new start time, end time or both."]}}
+[ana] PATCH /api/me/slots/10 {"starts_at": "2026-12-14T13:00:00Z", "ends_at": "2026-12-14T14:30:00Z"}
+  -> 422 {"message":"This overlaps your slot 1 (2026-12-14 13:00 to 2026-12-14 14:30 UTC).","errors":{"starts_at":["This overlaps your slot 1 (2026-12-14 13:00 to 2026-12-14 14:30 UTC)."]}}
+=== SLT-08 PATCH resizes; cannot set status; empty body and move-onto-another-slot rejected -> PASS | resize=200 status-set=422 empty=422 move-onto-other=422
+[carl] PATCH /api/me/slots/1 {"ends_at": "2026-12-14T14:45:00Z"}
+  -> 403 {     "message": "Only the mentor who owns this slot can change it.",     "exception": "Symfony\\Component\\HttpKernel\\Exception\\AccessDeniedHttpException",     "file": "/var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php",     "line": 777,     "trace": [         {             "file": "/var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php",             "line": 721,             "function": "prepareException",             "class": "Illuminate\\Foundation\\Exceptions\\Handler",             "type": "->"         },         {   
+[carl] DELETE /api/me/slots/1 
+  -> 403 {     "message": "Only the mentor who owns this slot can change it.",     "exception": "Symfony\\Component\\HttpKernel\\Exception\\AccessDeniedHttpException",     "file": "/var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php",     "line": 777,     "trace": [         {             "file": "/var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php",             "line": 721,             "function": "prepareException",             "class": "Illuminate\\Foundation\\Exceptions\\Handler",             "type": "->"         },         {   
+[carl] DELETE /api/me/slots/999999 
+  -> 404 {     "message": "No query results for model [App\\Models\\AvailabilitySlot] 999999",     "exception": "Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException",     "file": "/var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php",     "line": 773,     "trace": [         {             "file": "/var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/Handler.php",             "line": 721,             "function": "prepareException",             "class": "Illuminate\\Foundation\\Exceptions\\Handler",             "type": "->"         }, 
+[bia] DELETE /api/me/slots/1 
+  -> 403 {"message":"This action is only available to: mentor."}
+[guest] DELETE /api/me/slots/1 
+  -> 401 {"message":"Unauthenticated."}
+[guest] GET /api/mentors/1/slots 
+  -> 200 {"data":[{"id":1,"mentor_id":1,"starts_at":"2026-12-14T13:00:00Z","ends_at":"2026-12-14T14:30:00Z","duration_minutes":90,"status":"open"},{"id":2,"mentor_id":1,"starts_at":"2026-12-14T14:30:00Z","ends_at":"2026-12-14T15:30:00Z","duration_minutes":60,"status":"open"},{"id":4,"mentor_id":1,"starts_at":"2026-12-19T10:00:00Z","ends_at":"2026-12-19T10:15:00Z","duration_minutes":15,"status":"open"},{"id":5,"mentor_id":1,"starts_at":"2026-12-19T11:00:00Z","ends_at":"2026-12-19T23:00:00Z","duration_minutes":720,"status":"open"},{"id":9,"mentor_id":1,"starts_at":"2026-12-23T23:30:00Z","ends_at":"2026-1
+=== PERM-01 Slot ownership (IDOR): other mentor 403, unknown 404, mentee 403, guest 401; slot untouched -> PASS | (403, 403, 404, 403, 401, 'slot still present=True')
+[bia] GET /api/me/slots 
+  -> 403 {"message":"This action is only available to: mentor."}
+[bia] POST /api/me/slots {"starts_at": "2027-01-23T00:00:00Z", "ends_at": "2027-01-23T01:00:00Z"}
+  -> 403 {"message":"This action is only available to: mentor."}
+[guest] GET /api/me/slots 
+  -> 401 {"message":"Unauthenticated."}
+[guest] POST /api/me/slots {}
+  -> 401 {"message":"Unauthenticated."}
+=== PERM-02 Mentor-only endpoints: mentee 403, guest 401 -> PASS | [403, 403, 401, 401]
+[ana] GET /api/me/slots?per_page=100 
+  -> 200 {"data":[{"id":1,"mentor_id":1,"starts_at":"2026-12-14T13:00:00Z","ends_at":"2026-12-14T14:30:00Z","duration_minutes":90,"status":"open"},{"id":2,"mentor_id":1,"starts_at":"2026-12-14T14:30:00Z","ends_at":"2026-12-14T15:30:00Z","duration_minutes":60,"status":"open"},{"id":4,"mentor_id":1,"starts_at":"2026-12-19T10:00:00Z","ends_at":"2026-12-19T10:15:00Z","duration_minutes":15,"status":"open"},{"id":5,"mentor_id":1,"starts_at":"2026-12-19T11:00:00Z","ends_at":"2026-12-19T23:00:00Z","duration_minutes":720,"status":"open"},{"id":9,"mentor_id":1,"starts_at":"2026-12-23T23:30:00Z","ends_at":"2026-1
+[carl] GET /api/me/slots?per_page=100 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/me\/slots?per_page=100&page=1","last":"http:\/\/backend:8000\/api\/me\/slots?per_page=100&page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/me\/slots?per_page=100&page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/me\/slots","per_page":100,"to":null,"total":0}}
+=== SLT-09 GET /api/me/slots lists only the caller's slots -> PASS | 9 own slots, no leakage
+[ana] GET /api/me/slots?from=2026-12-14T13%3A00%3A00Z&to=2026-12-14T14%3A30%3A00Z 
+  -> 200 {"data":[{"id":1,"mentor_id":1,"starts_at":"2026-12-14T13:00:00Z","ends_at":"2026-12-14T14:30:00Z","duration_minutes":90,"status":"open"}],"links":{"first":"http:\/\/backend:8000\/api\/me\/slots?from=2026-12-14T13%3A00%3A00Z&to=2026-12-14T14%3A30%3A00Z&page=1","last":"http:\/\/backend:8000\/api\/me\/slots?from=2026-12-14T13%3A00%3A00Z&to=2026-12-14T14%3A30%3A00Z&page=1","prev":null,"next":null},"meta":{"current_page":1,"from":1,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/me\/slots?from=2026-12-14T13%3A00%3A00Z&to
+[ana] GET /api/me/slots?from=2026-12-14T13%3A01%3A00Z&to=2026-12-14T14%3A30%3A00Z 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/me\/slots?from=2026-12-14T13%3A01%3A00Z&to=2026-12-14T14%3A30%3A00Z&page=1","last":"http:\/\/backend:8000\/api\/me\/slots?from=2026-12-14T13%3A01%3A00Z&to=2026-12-14T14%3A30%3A00Z&page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/me\/slots?from=2026-12-14T13%3A01%3A00Z&to=2026-12-14T14%3A30%3A00Z&page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active"
+[ana] GET /api/me/slots?per_page=0 
+  -> 422 {"message":"The per page field must be at least 1.","errors":{"per_page":["The per page field must be at least 1."]}}
+[ana] GET /api/me/slots?per_page=101 
+  -> 422 {"message":"The per page field must not be greater than 100.","errors":{"per_page":["The per page field must not be greater than 100."]}}
+=== SLT-10 Window filter: 'from' inclusive, 'to' exclusive; per_page 1..100 -> PASS | from inclusive, per_page bounds [422, 422]
+[guest] GET /api/mentors/1/slots 
+  -> 200 {"data":[{"id":1,"mentor_id":1,"starts_at":"2026-12-14T13:00:00Z","ends_at":"2026-12-14T14:30:00Z","duration_minutes":90,"status":"open"},{"id":2,"mentor_id":1,"starts_at":"2026-12-14T14:30:00Z","ends_at":"2026-12-14T15:30:00Z","duration_minutes":60,"status":"open"},{"id":4,"mentor_id":1,"starts_at":"2026-12-19T10:00:00Z","ends_at":"2026-12-19T10:15:00Z","duration_minutes":15,"status":"open"},{"id":5,"mentor_id":1,"starts_at":"2026-12-19T11:00:00Z","ends_at":"2026-12-19T23:00:00Z","duration_minutes":720,"status":"open"},{"id":9,"mentor_id":1,"starts_at":"2026-12-23T23:30:00Z","ends_at":"2026-1
+=== PUB-01 Public slot list: open + future only, earliest first, guest allowed -> PASS | 200
+[bia] GET /api/user 
+  -> 200 {"data":{"id":2,"name":"Bia Mentee","email":"bia@example.com","role":"mentee","timezone":"America\/Sao_Paulo","created_at":"2026-11-30T11:53:58Z"}}
+[guest] GET /api/mentors/2/slots 
+  -> 404 {     "message": "Mentor not found.",     "exception": "Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException",     "file": "/var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Application.php",     "line": 1445,     "trace": [         {             "file": "/var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/helpers.php",             "line": 67,             "function": "abort",             "class": "Illuminate\\Foundation\\Application",             "type": "->"         },         {             "file": "/var/www/html/app/Http/Controllers/Api/Availability/Me
+[guest] GET /api/mentors/99999/slots 
+  -> 404 {     "message": "Mentor not found.",     "exception": "Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException",     "file": "/var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Application.php",     "line": 1445,     "trace": [         {             "file": "/var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/helpers.php",             "line": 67,             "function": "abort",             "class": "Illuminate\\Foundation\\Application",             "type": "->"         },         {             "file": "/var/www/html/app/Http/Controllers/Api/Availability/Me
+[guest] GET /api/mentors/abc/slots 
+  -> 404 {     "message": "The route api/mentors/abc/slots could not be found.",     "exception": "Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException",     "file": "/var/www/html/vendor/laravel/framework/src/Illuminate/Routing/AbstractRouteCollection.php",     "line": 44,     "trace": [         {             "file": "/var/www/html/vendor/laravel/framework/src/Illuminate/Routing/RouteCollection.php",             "line": 207,             "function": "handleMatchedRoute",             "class": "Illuminate\\Routing\\AbstractRouteCollection",             "type": "->"         },         {       
+=== PUB-02 Public slot list for a mentee id / unknown id / non-numeric -> 404 -> PASS | [404, 404, 404]
+[guest] GET /api/users/1/profile 
+  -> 200 {"data":{"user_id":1,"name":"Ana Mentor","role":"mentor","bio":"Backend dev","skills":["laravel","php"],"experience_level":null,"links":[],"avatar_url":null,"hourly_price_cents":4500,"currency":"EUR","timezone":"Europe\/Lisbon","updated_at":"2026-11-30T11:53:59Z","upcoming_slots":[{"id":1,"mentor_id":1,"starts_at":"2026-12-14T13:00:00Z","ends_at":"2026-12-14T14:30:00Z","duration_minutes":90,"status":"open"},{"id":2,"mentor_id":1,"starts_at":"2026-12-14T14:30:00Z","ends_at":"2026-12-14T15:30:00Z","duration_minutes":60,"status":"open"},{"id":4,"mentor_id":1,"starts_at":"2026-12-19T10:00:00Z","en
+=== PUB-03 Profile upcoming_slots max 10 -> PASS | 9
+[guest] GET /api/mentors/1/slots?per_page=1 
+  -> 200 {"data":[{"id":1,"mentor_id":1,"starts_at":"2026-12-14T13:00:00Z","ends_at":"2026-12-14T14:30:00Z","duration_minutes":90,"status":"open"}],"links":{"first":"http:\/\/backend:8000\/api\/mentors\/1\/slots?per_page=1&page=1","last":"http:\/\/backend:8000\/api\/mentors\/1\/slots?per_page=1&page=9","prev":null,"next":"http:\/\/backend:8000\/api\/mentors\/1\/slots?per_page=1&page=2"},"meta":{"current_page":1,"from":1,"last_page":9,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors\/1\/slots?per_page=1&page=1","label":"1","page":1,"
+=== BUG-01 Pagination links use the public host (BUG-01: they expose the internal 'backend:8000' behind the Vite proxy) -> FAIL | links.next=http://backend:8000/api/mentors/1/slots?per_page=1&page=2 expected host localhost:15173
+[carl] POST /api/me/slots {"starts_at": "2026-12-15T09:00:00+09:00", "ends_at": "2026-12-15T10:00:00+09:00"}
+  -> 201 {"data":{"id":11,"mentor_id":3,"starts_at":"2026-12-15T00:00:00Z","ends_at":"2026-12-15T01:00:00Z","duration_minutes":60,"status":"open"}}
+[guest] GET /api/mentors 
+  -> 200 {"data":[{"user_id":1,"name":"Ana Mentor","bio_excerpt":"Backend dev","skills":["laravel","php"],"experience_level":null,"avatar_url":null,"hourly_price_cents":4500,"currency":"EUR","timezone":"Europe\/Lisbon","next_slot_at":"2026-12-14T13:00:00Z","matching_slots_count":9,"slots":[{"id":1,"mentor_id":1,"starts_at":"2026-12-14T13:00:00Z","ends_at":"2026-12-14T14:30:00Z","duration_minutes":90,"status":"open"},{"id":2,"mentor_id":1,"starts_at":"2026-12-14T14:30:00Z","ends_at":"2026-12-14T15:30:00Z","duration_minutes":60,"status":"open"},{"id":4,"mentor_id":1,"starts_at":"2026-12-19T10:00:00Z","en
+=== SRC-01 Search lists bookable mentors only (price set + open future slot); Dee (no price) hidden -> PASS | ['Ana Mentor', 'Carl Mentor']
+[guest] GET /api/mentors?skill=php 
+  -> 200 {"data":[{"user_id":1,"name":"Ana Mentor","bio_excerpt":"Backend dev","skills":["laravel","php"],"experience_level":null,"avatar_url":null,"hourly_price_cents":4500,"currency":"EUR","timezone":"Europe\/Lisbon","next_slot_at":"2026-12-14T13:00:00Z","matching_slots_count":9,"slots":[{"id":1,"mentor_id":1,"starts_at":"2026-12-14T13:00:00Z","ends_at":"2026-12-14T14:30:00Z","duration_minutes":90,"status":"open"},{"id":2,"mentor_id":1,"starts_at":"2026-12-14T14:30:00Z","ends_at":"2026-12-14T15:30:00Z","duration_minutes":60,"status":"open"},{"id":4,"mentor_id":1,"starts_at":"2026-12-19T10:00:00Z","en
+[guest] GET /api/mentors?skill=PHP,vue 
+  -> 200 {"data":[{"user_id":3,"name":"Carl Mentor","bio_excerpt":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx...","skills":["vue","php"],"experience_level":null,"avatar_url":null,"hourly_price_cents":2000,"currency":"EUR","timezone":"Asia\/Tokyo","next_slot_at":"2026-12-15T00:00:00Z","matching_slots_count":1,"slots":[{"id":11,"mentor_id":3,"starts_at":"2026-12-15T00:00:00Z","ends_at":"2026-12-15T01:00:00Z","duration_minutes":60,"status":"open"}]}]
+[guest] GET /api/mentors?skill=laravel,vue 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?skill=laravel%2Cvue&page=1","last":"http:\/\/backend:8000\/api\/mentors?skill=laravel%2Cvue&page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?skill=laravel%2Cvue&page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":["laravel",
+=== SRC-02 Skill filter: AND semantics, case-insensitive -> PASS | ok
+[guest] GET /api/mentors?max_price_cents=2000 
+  -> 200 {"data":[{"user_id":3,"name":"Carl Mentor","bio_excerpt":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx...","skills":["vue","php"],"experience_level":null,"avatar_url":null,"hourly_price_cents":2000,"currency":"EUR","timezone":"Asia\/Tokyo","next_slot_at":"2026-12-15T00:00:00Z","matching_slots_count":1,"slots":[{"id":11,"mentor_id":3,"starts_at":"2026-12-15T00:00:00Z","ends_at":"2026-12-15T01:00:00Z","duration_minutes":60,"status":"open"}]}]
+[guest] GET /api/mentors?min_price_cents=2000&max_price_cents=2000 
+  -> 200 {"data":[{"user_id":3,"name":"Carl Mentor","bio_excerpt":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx...","skills":["vue","php"],"experience_level":null,"avatar_url":null,"hourly_price_cents":2000,"currency":"EUR","timezone":"Asia\/Tokyo","next_slot_at":"2026-12-15T00:00:00Z","matching_slots_count":1,"slots":[{"id":11,"mentor_id":3,"starts_at":"2026-12-15T00:00:00Z","ends_at":"2026-12-15T01:00:00Z","duration_minutes":60,"status":"open"}]}]
+[guest] GET /api/mentors?min_price_cents=4500 
+  -> 200 {"data":[{"user_id":1,"name":"Ana Mentor","bio_excerpt":"Backend dev","skills":["laravel","php"],"experience_level":null,"avatar_url":null,"hourly_price_cents":4500,"currency":"EUR","timezone":"Europe\/Lisbon","next_slot_at":"2026-12-14T13:00:00Z","matching_slots_count":9,"slots":[{"id":1,"mentor_id":1,"starts_at":"2026-12-14T13:00:00Z","ends_at":"2026-12-14T14:30:00Z","duration_minutes":90,"status":"open"},{"id":2,"mentor_id":1,"starts_at":"2026-12-14T14:30:00Z","ends_at":"2026-12-14T15:30:00Z","duration_minutes":60,"status":"open"},{"id":4,"mentor_id":1,"starts_at":"2026-12-19T10:00:00Z","en
+[guest] GET /api/mentors?min_price_cents=5000&max_price_cents=1000 
+  -> 422 {"message":"The maximum price must be at least the minimum price.","errors":{"max_price_cents":["The maximum price must be at least the minimum price."]}}
+=== SRC-03 Price filters inclusive on both ends; min>max -> 422 -> PASS | ok
+[guest] GET /api/mentors?max_price_cents=abc 
+  -> 422 {"message":"The maximum price field must be an integer.","errors":{"max_price_cents":["The maximum price field must be an integer."]}}
+[guest] GET /api/mentors?min_price_cents=-1 
+  -> 422 {"message":"The minimum price field must be at least 0.","errors":{"min_price_cents":["The minimum price field must be at least 0."]}}
+[guest] GET /api/mentors?max_price_cents=2000.5 
+  -> 422 {"message":"The maximum price field must be an integer.","errors":{"max_price_cents":["The maximum price field must be an integer."]}}
+[guest] GET /api/mentors?skill=a,b,c,d,e,f 
+  -> 422 {"message":"Search for at most 5 skills at once.","errors":{"skill":["Search for at most 5 skills at once."]}}
+[guest] GET /api/mentors?per_page=0 
+  -> 422 {"message":"The per page field must be at least 1.","errors":{"per_page":["The per page field must be at least 1."]}}
+[guest] GET /api/mentors?per_page=51 
+  -> 422 {"message":"The per page field must not be greater than 50.","errors":{"per_page":["The per page field must not be greater than 50."]}}
+[guest] GET /api/mentors?from=2026-12-09T00:00:00&to=2026-12-10T00:00:00 
+  -> 422 {"message":"The window start must be an ISO 8601 date-time with a time zone offset or Z, e.g. 2026-12-01T10:00:00+01:00. (and 1 more error)","errors":{"from":["The window start must be an ISO 8601 date-time with a time zone offset or Z, e.g. 2026-12-01T10:00:00+01:00."],"to":["The window end must be an ISO 8601 date-time with a time zone offset or Z, e.g. 2026-12-01T10:00:00+01:00."]}}
+[guest] GET /api/mentors?from=2026-12-01T11%3A53%3A50Z&to=2028-07-22T11%3A53%3A50Z 
+  -> 422 {"message":"The window can be at most 366 days long.","errors":{"to":["The window can be at most 366 days long."]}}
+[guest] GET /api/mentors?from=2026-12-05T11%3A53%3A50Z&to=2026-12-04T11%3A53%3A50Z 
+  -> 422 {"message":"The end of the window must be after its start (and after now).","errors":{"to":["The end of the window must be after its start (and after now)."]}}
+=== SRC-04 Bad query values -> 422 (non-int/negative/float price, >5 skills, per_page 0/51, no-offset date, window >366d, to<from) -> PASS | {'max_price_cents=abc': 422, 'min_price_cents=-1': 422, 'max_price_cents=2000.5': 422, 'skill=a,b,c,d,e,f': 422, 'per_page=0': 422, 'per_page=51': 422, 'from=2026-12-09T00:00:00&to=2026-12-10T00:00:00': 422, 'from=2026-12-01T11%3A53%3A50Z&to=2028-07-22T11%3A53%3A50Z': 422, 'from=2026-12-05T11%3A53%3
+[guest] GET /api/mentors?from=2026-12-15T00%3A00%3A00%2B09%3A00&to=2026-12-16T00%3A00%3A00%2B09%3A00 
+  -> 200 {"data":[{"user_id":3,"name":"Carl Mentor","bio_excerpt":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx...","skills":["vue","php"],"experience_level":null,"avatar_url":null,"hourly_price_cents":2000,"currency":"EUR","timezone":"Asia\/Tokyo","next_slot_at":"2026-12-15T00:00:00Z","matching_slots_count":1,"slots":[{"id":11,"mentor_id":3,"starts_at":"2026-12-15T00:00:00Z","ends_at":"2026-12-15T01:00:00Z","duration_minutes":60,"status":"open"}]}]
+=== SRC-05 Searching 'a day' with the Tokyo local-midnight offset finds a slot that is on the previous UTC date -> PASS | ['Carl Mentor'] filters.from=2026-12-14T15:00:00Z
+[guest] GET /api/mentors?from=2026-12-15T00%3A00%3A00Z&to=2026-12-15T00%3A01%3A00Z 
+  -> 200 {"data":[{"user_id":3,"name":"Carl Mentor","bio_excerpt":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx...","skills":["vue","php"],"experience_level":null,"avatar_url":null,"hourly_price_cents":2000,"currency":"EUR","timezone":"Asia\/Tokyo","next_slot_at":"2026-12-15T00:00:00Z","matching_slots_count":1,"slots":[{"id":11,"mentor_id":3,"starts_at":"2026-12-15T00:00:00Z","ends_at":"2026-12-15T01:00:00Z","duration_minutes":60,"status":"open"}]}]
+[guest] GET /api/mentors?from=2026-12-14T23%3A00%3A00Z&to=2026-12-15T00%3A00%3A00Z 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?from=2026-12-14T23%3A00%3A00Z&to=2026-12-15T00%3A00%3A00Z&page=1","last":"http:\/\/backend:8000\/api\/mentors?from=2026-12-14T23%3A00%3A00Z&to=2026-12-15T00%3A00%3A00Z&page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?from=2026-12-14T23%3A00%3A00Z&to=2026-12-15T00%3A00%3A00Z&page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false
+=== SRC-06 Window edges: slot starting exactly at 'from' included; exactly at 'to' excluded -> PASS | from-inclusive=['Carl Mentor'] to-exclusive=[]
+[guest] GET /api/mentors?from=2020-01-01T00:00:00Z 
+  -> 200 {"data":[{"user_id":1,"name":"Ana Mentor","bio_excerpt":"Backend dev","skills":["laravel","php"],"experience_level":null,"avatar_url":null,"hourly_price_cents":4500,"currency":"EUR","timezone":"Europe\/Lisbon","next_slot_at":"2026-12-14T13:00:00Z","matching_slots_count":9,"slots":[{"id":1,"mentor_id":1,"starts_at":"2026-12-14T13:00:00Z","ends_at":"2026-12-14T14:30:00Z","duration_minutes":90,"status":"open"},{"id":2,"mentor_id":1,"starts_at":"2026-12-14T14:30:00Z","ends_at":"2026-12-14T15:30:00Z","duration_minutes":60,"status":"open"},{"id":4,"mentor_id":1,"starts_at":"2026-12-19T10:00:00Z","en
+=== SRC-07 'from' in the past is clamped to now (no past slots) -> PASS | 2026-11-30T11:54:00Z
+[guest] GET /api/mentors?skill=laravel,vue 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?skill=laravel%2Cvue&page=1","last":"http:\/\/backend:8000\/api\/mentors?skill=laravel%2Cvue&page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?skill=laravel%2Cvue&page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":["laravel",
+=== SRC-08 Empty state: filters echoed and available_mentors_total > 0 when nothing matches -> PASS | {'skills': ['laravel', 'vue'], 'min_price_cents': None, 'max_price_cents': None, 'from': '2026-11-30T11:54:00Z', 'to': None}
+[guest] GET /api/mentors 
+  -> 200 {"data":[{"user_id":1,"name":"Ana Mentor","bio_excerpt":"Backend dev","skills":["laravel","php"],"experience_level":null,"avatar_url":null,"hourly_price_cents":4500,"currency":"EUR","timezone":"Europe\/Lisbon","next_slot_at":"2026-12-14T13:00:00Z","matching_slots_count":9,"slots":[{"id":1,"mentor_id":1,"starts_at":"2026-12-14T13:00:00Z","ends_at":"2026-12-14T14:30:00Z","duration_minutes":90,"status":"open"},{"id":2,"mentor_id":1,"starts_at":"2026-12-14T14:30:00Z","ends_at":"2026-12-14T15:30:00Z","duration_minutes":60,"status":"open"},{"id":4,"mentor_id":1,"starts_at":"2026-12-19T10:00:00Z","en
+=== SRC-09 bio_excerpt capped at 200 chars + '...'; slots capped at 5; sorted by earliest slot -> PASS | ok
+=== SRC-10 Search never exposes email -> PASS | ok
+[guest] GET /api/mentors?skill=%25 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?skill=%25&page=1","last":"http:\/\/backend:8000\/api\/mentors?skill=%25&page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?skill=%25&page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":["%"],"min_price_cents":null,"max_price_c
+[guest] GET /api/mentors?skill=%25 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?skill=%25&page=1","last":"http:\/\/backend:8000\/api\/mentors?skill=%25&page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?skill=%25&page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":["%"],"min_price_cents":null,"max_price_c
+[guest] GET /api/mentors?skill=_ 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?skill=_&page=1","last":"http:\/\/backend:8000\/api\/mentors?skill=_&page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?skill=_&page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":["_"],"min_price_cents":null,"max_price_cents":
+[guest] GET /api/mentors?skill=_ 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?skill=_&page=1","last":"http:\/\/backend:8000\/api\/mentors?skill=_&page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?skill=_&page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":["_"],"min_price_cents":null,"max_price_cents":
+[guest] GET /api/mentors?skill=%27%20OR%201%3D1-- 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?skill=%27%20OR%201%3D1--&page=1","last":"http:\/\/backend:8000\/api\/mentors?skill=%27%20OR%201%3D1--&page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?skill=%27%20OR%201%3D1--&page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skil
+[guest] GET /api/mentors?skill=%27%20OR%201%3D1-- 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?skill=%27%20OR%201%3D1--&page=1","last":"http:\/\/backend:8000\/api\/mentors?skill=%27%20OR%201%3D1--&page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?skill=%27%20OR%201%3D1--&page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skil
+=== SRC-11 Injection / LIKE wildcards in skill are literal ('%', '_', quote) -> PASS | ok
+[dee] PATCH /api/profile {"hourly_price_cents": 0}
+  -> 200 {"data":{"user_id":4,"name":"Dee Mentor","role":"mentor","bio":null,"skills":[],"experience_level":null,"links":[],"avatar_url":null,"hourly_price_cents":0,"currency":"EUR","timezone":"UTC","updated_at":"2026-11-30T11:54:00Z","missing_fields":["bio","skills","experience_level","links","avatar_url"]}}
+[dee] POST /api/me/slots {"starts_at": "2027-01-13T09:00:00Z", "ends_at": "2027-01-13T10:00:00Z"}
+  -> 201 {"data":{"id":12,"mentor_id":4,"starts_at":"2027-01-13T09:00:00Z","ends_at":"2027-01-13T10:00:00Z","duration_minutes":60,"status":"open"}}
+[guest] GET /api/mentors 
+  -> 200 {"data":[{"user_id":4,"name":"Dee Mentor","bio_excerpt":null,"skills":[],"experience_level":null,"avatar_url":null,"hourly_price_cents":0,"currency":"EUR","timezone":"UTC","next_slot_at":"2026-12-14T13:00:00Z","matching_slots_count":2,"slots":[{"id":3,"mentor_id":4,"starts_at":"2026-12-14T13:00:00Z","ends_at":"2026-12-14T14:30:00Z","duration_minutes":90,"status":"open"},{"id":12,"mentor_id":4,"starts_at":"2027-01-13T09:00:00Z","ends_at":"2027-01-13T10:00:00Z","duration_minutes":60,"status":"open"}]},{"user_id":1,"name":"Ana Mentor","bio_excerpt":"Backend dev","skills":["laravel","php"],"experi
+=== SRC-12 DECISION NEEDED: mentor with price 0 becomes listed (free mentor). Documented behaviour: 'price set' includes 0 -> PASS | ['Dee Mentor', 'Ana Mentor', 'Carl Mentor']
+
+##### RESET before phase 4 throttling
+reset exit=0
+[thr1] GET /sanctum/csrf-cookie 
+  -> 204 
+[thr1] POST /api/register {"name": "T", "email": "t1@example.com", "password": "***", "password_confirmation": "***", "role": "mentee", "timezone": "UTC"}
+  -> 201 {"data":{"id":1,"name":"T","email":"t1@example.com","role":"mentee","timezone":"UTC","created_at":"2026-11-30T11:54:01Z"}}
+[lock] GET /sanctum/csrf-cookie 
+  -> 204 
+[lock] POST /api/login {"email": "t1@example.com", "password": "bad-bad-bad"}
+  -> 422 {"message":"These credentials do not match our records.","errors":{"email":["These credentials do not match our records."]}}
+[lock] GET /sanctum/csrf-cookie 
+  -> 204 
+[lock] POST /api/login {"email": "t1@example.com", "password": "bad-bad-bad"}
+  -> 422 {"message":"These credentials do not match our records.","errors":{"email":["These credentials do not match our records."]}}
+[lock] GET /sanctum/csrf-cookie 
+  -> 204 
+[lock] POST /api/login {"email": "t1@example.com", "password": "bad-bad-bad"}
+  -> 422 {"message":"These credentials do not match our records.","errors":{"email":["These credentials do not match our records."]}}
+[lock] GET /sanctum/csrf-cookie 
+  -> 204 
+[lock] POST /api/login {"email": "t1@example.com", "password": "bad-bad-bad"}
+  -> 422 {"message":"These credentials do not match our records.","errors":{"email":["These credentials do not match our records."]}}
+[lock] GET /sanctum/csrf-cookie 
+  -> 204 
+[lock] POST /api/login {"email": "t1@example.com", "password": "bad-bad-bad"}
+  -> 422 {"message":"These credentials do not match our records.","errors":{"email":["These credentials do not match our records."]}}
+[lock] GET /sanctum/csrf-cookie 
+  -> 204 
+[lock] POST /api/login {"email": "t1@example.com", "password": "bad-bad-bad"}
+  -> 429 {"message":"Too many attempts. Try again in 59 seconds."}
+[lock] GET /sanctum/csrf-cookie 
+  -> 204 
+[lock] POST /api/login {"email": "t1@example.com", "password": "bad-bad-bad"}
+  -> 429 {"message":"Too many attempts. Try again in 59 seconds."}
+[lock] GET /sanctum/csrf-cookie 
+  -> 204 
+[lock] POST /api/login {"email": "t1@example.com", "password": "***"}
+  -> 429 {"message":"Too many attempts. Try again in 59 seconds."}
+[other] GET /sanctum/csrf-cookie 
+  -> 204 
+[other] POST /api/login {"email": "nobody@example.com", "password": "x"}
+  -> 422 {"message":"These credentials do not match our records.","errors":{"email":["These credentials do not match our records."]}}
+=== THR-01 Login lockout: 5 failures per email/IP -> 429 with Retry-After <= 60; correct password also blocked; other emails unaffected -> PASS | [422, 422, 422, 422, 422, 429, 429] correct-pw-while-locked=429 Retry-After=59 other-email=422 msg={'message': 'Too many attempts. Try again in 59 seconds.'}
+
+##### RESET before phase 4b
+reset exit=0
+[seed] GET /sanctum/csrf-cookie 
+  -> 204 
+[seed] POST /api/register {"name": "T", "email": "t2@example.com", "password": "***", "password_confirmation": "***", "role": "mentee", "timezone": "UTC"}
+  -> 201 {"data":{"id":1,"name":"T","email":"t2@example.com","role":"mentee","timezone":"UTC","created_at":"2026-11-30T11:54:05Z"}}
+[ip] GET /sanctum/csrf-cookie 
+  -> 204 
+[ip] POST /api/login {"email": "spray0@example.com", "password": "bad"}
+  -> 422 {"message":"These credentials do not match our records.","errors":{"email":["These credentials do not match our records."]}}
+[ip] GET /sanctum/csrf-cookie 
+  -> 204 
+[ip] POST /api/login {"email": "spray1@example.com", "password": "bad"}
+  -> 422 {"message":"These credentials do not match our records.","errors":{"email":["These credentials do not match our records."]}}
+[ip] GET /sanctum/csrf-cookie 
+  -> 204 
+[ip] POST /api/login {"email": "spray2@example.com", "password": "bad"}
+  -> 422 {"message":"These credentials do not match our records.","errors":{"email":["These credentials do not match our records."]}}
+[ip] GET /sanctum/csrf-cookie 
+  -> 204 
+[ip] POST /api/login {"email": "spray3@example.com", "password": "bad"}
+  -> 422 {"message":"These credentials do not match our records.","errors":{"email":["These credentials do not match our records."]}}
+[ip] GET /sanctum/csrf-cookie 
+  -> 204 
+[ip] POST /api/login {"email": "spray4@example.com", "password": "bad"}
+  -> 422 {"message":"These credentials do not match our records.","errors":{"email":["These credentials do not match our records."]}}
+[ip] GET /sanctum/csrf-cookie 
+  -> 204 
+[ip] POST /api/login {"email": "spray5@example.com", "password": "bad"}
+  -> 422 {"message":"These credentials do not match our records.","errors":{"email":["These credentials do not match our records."]}}
+[ip] GET /sanctum/csrf-cookie 
+  -> 204 
+[ip] POST /api/login {"email": "spray6@example.com", "password": "bad"}
+  -> 422 {"message":"These credentials do not match our records.","errors":{"email":["These credentials do not match our records."]}}
+[ip] GET /sanctum/csrf-cookie 
+  -> 204 
+[ip] POST /api/login {"email": "spray7@example.com", "password": "bad"}
+  -> 422 {"message":"These credentials do not match our records.","errors":{"email":["These credentials do not match our records."]}}
+[ip] GET /sanctum/csrf-cookie 
+  -> 204 
+[ip] POST /api/login {"email": "spray8@example.com", "password": "bad"}
+  -> 422 {"message":"These credentials do not match our records.","errors":{"email":["These credentials do not match our records."]}}
+[ip] GET /sanctum/csrf-cookie 
+  -> 204 
+[ip] POST /api/login {"email": "spray9@example.com", "password": "bad"}
+  -> 422 {"message":"These credentials do not match our records.","errors":{"email":["These credentials do not match our records."]}}
+[ip] GET /sanctum/csrf-cookie 
+  -> 204 
+[ip] POST /api/login {"email": "spray10@example.com", "password": "bad"}
+  -> 422 {"message":"These credentials do not match our records.","errors":{"email":["These credentials do not match our records."]}}
+[ip] GET /sanctum/csrf-cookie 
+  -> 204 
+[ip] POST /api/login {"email": "spray11@example.com", "password": "bad"}
+  -> 422 {"message":"These credentials do not match our records.","errors":{"email":["These credentials do not match our records."]}}
+[ip] GET /sanctum/csrf-cookie 
+  -> 204 
+[ip] POST /api/login {"email": "spray12@example.com", "password": "bad"}
+  -> 422 {"message":"These credentials do not match our records.","errors":{"email":["These credentials do not match our records."]}}
+[ip] GET /sanctum/csrf-cookie 
+  -> 204 
+[ip] POST /api/login {"email": "spray13@example.com", "password": "bad"}
+  -> 422 {"message":"These credentials do not match our records.","errors":{"email":["These credentials do not match our records."]}}
+[ip] GET /sanctum/csrf-cookie 
+  -> 204 
+[ip] POST /api/login {"email": "spray14@example.com", "password": "bad"}
+  -> 422 {"message":"These credentials do not match our records.","errors":{"email":["These credentials do not match our records."]}}
+[ip] GET /sanctum/csrf-cookie 
+  -> 204 
+[ip] POST /api/login {"email": "spray15@example.com", "password": "bad"}
+  -> 422 {"message":"These credentials do not match our records.","errors":{"email":["These credentials do not match our records."]}}
+[ip] GET /sanctum/csrf-cookie 
+  -> 204 
+[ip] POST /api/login {"email": "spray16@example.com", "password": "bad"}
+  -> 422 {"message":"These credentials do not match our records.","errors":{"email":["These credentials do not match our records."]}}
+[ip] GET /sanctum/csrf-cookie 
+  -> 204 
+[ip] POST /api/login {"email": "spray17@example.com", "password": "bad"}
+  -> 422 {"message":"These credentials do not match our records.","errors":{"email":["These credentials do not match our records."]}}
+[ip] GET /sanctum/csrf-cookie 
+  -> 204 
+[ip] POST /api/login {"email": "spray18@example.com", "password": "bad"}
+  -> 422 {"message":"These credentials do not match our records.","errors":{"email":["These credentials do not match our records."]}}
+[ip] GET /sanctum/csrf-cookie 
+  -> 204 
+[ip] POST /api/login {"email": "spray19@example.com", "password": "bad"}
+  -> 422 {"message":"These credentials do not match our records.","errors":{"email":["These credentials do not match our records."]}}
+[ip] GET /sanctum/csrf-cookie 
+  -> 204 
+[ip] POST /api/login {"email": "spray20@example.com", "password": "bad"}
+  -> 429 {"message":"Too many attempts. Try again in 56 seconds."}
+[ip] GET /sanctum/csrf-cookie 
+  -> 204 
+[ip] POST /api/login {"email": "spray21@example.com", "password": "bad"}
+  -> 429 {"message":"Too many attempts. Try again in 56 seconds."}
+[ip] GET /sanctum/csrf-cookie 
+  -> 204 
+[ip] POST /api/login {"email": "spray22@example.com", "password": "bad"}
+  -> 429 {"message":"Too many attempts. Try again in 56 seconds."}
+[ip] GET /sanctum/csrf-cookie 
+  -> 204 
+[ip] POST /api/login {"email": "spray23@example.com", "password": "bad"}
+  -> 429 {"message":"Too many attempts. Try again in 56 seconds."}
+=== THR-02 Login 20/min per IP across different emails (password spraying) -> PASS | first 429 at request #21 (docs: 20/min/IP)
+
+##### RESET before phase 4c
+reset exit=0
+[reg] GET /sanctum/csrf-cookie 
+  -> 204 
+[reg] POST /api/register {"name": "R", "email": "reg0@example.com", "password": "***", "password_confirmation": "***", "role": "mentee", "timezone": "UTC"}
+  -> 201 {"data":{"id":1,"name":"R","email":"reg0@example.com","role":"mentee","timezone":"UTC","created_at":"2026-11-30T11:54:11Z"}}
+[reg] GET /sanctum/csrf-cookie 
+  -> 204 
+[reg] POST /api/register {"name": "R", "email": "reg1@example.com", "password": "***", "password_confirmation": "***", "role": "mentee", "timezone": "UTC"}
+  -> 201 {"data":{"id":2,"name":"R","email":"reg1@example.com","role":"mentee","timezone":"UTC","created_at":"2026-11-30T11:54:11Z"}}
+[reg] GET /sanctum/csrf-cookie 
+  -> 204 
+[reg] POST /api/register {"name": "R", "email": "reg2@example.com", "password": "***", "password_confirmation": "***", "role": "mentee", "timezone": "UTC"}
+  -> 201 {"data":{"id":3,"name":"R","email":"reg2@example.com","role":"mentee","timezone":"UTC","created_at":"2026-11-30T11:54:11Z"}}
+[reg] GET /sanctum/csrf-cookie 
+  -> 204 
+[reg] POST /api/register {"name": "R", "email": "reg3@example.com", "password": "***", "password_confirmation": "***", "role": "mentee", "timezone": "UTC"}
+  -> 201 {"data":{"id":4,"name":"R","email":"reg3@example.com","role":"mentee","timezone":"UTC","created_at":"2026-11-30T11:54:12Z"}}
+[reg] GET /sanctum/csrf-cookie 
+  -> 204 
+[reg] POST /api/register {"name": "R", "email": "reg4@example.com", "password": "***", "password_confirmation": "***", "role": "mentee", "timezone": "UTC"}
+  -> 201 {"data":{"id":5,"name":"R","email":"reg4@example.com","role":"mentee","timezone":"UTC","created_at":"2026-11-30T11:54:12Z"}}
+[reg] GET /sanctum/csrf-cookie 
+  -> 204 
+[reg] POST /api/register {"name": "R", "email": "reg5@example.com", "password": "***", "password_confirmation": "***", "role": "mentee", "timezone": "UTC"}
+  -> 201 {"data":{"id":6,"name":"R","email":"reg5@example.com","role":"mentee","timezone":"UTC","created_at":"2026-11-30T11:54:12Z"}}
+[reg] GET /sanctum/csrf-cookie 
+  -> 204 
+[reg] POST /api/register {"name": "R", "email": "reg6@example.com", "password": "***", "password_confirmation": "***", "role": "mentee", "timezone": "UTC"}
+  -> 201 {"data":{"id":7,"name":"R","email":"reg6@example.com","role":"mentee","timezone":"UTC","created_at":"2026-11-30T11:54:12Z"}}
+[reg] GET /sanctum/csrf-cookie 
+  -> 204 
+[reg] POST /api/register {"name": "R", "email": "reg7@example.com", "password": "***", "password_confirmation": "***", "role": "mentee", "timezone": "UTC"}
+  -> 201 {"data":{"id":8,"name":"R","email":"reg7@example.com","role":"mentee","timezone":"UTC","created_at":"2026-11-30T11:54:13Z"}}
+[reg] GET /sanctum/csrf-cookie 
+  -> 204 
+[reg] POST /api/register {"name": "R", "email": "reg8@example.com", "password": "***", "password_confirmation": "***", "role": "mentee", "timezone": "UTC"}
+  -> 201 {"data":{"id":9,"name":"R","email":"reg8@example.com","role":"mentee","timezone":"UTC","created_at":"2026-11-30T11:54:13Z"}}
+[reg] GET /sanctum/csrf-cookie 
+  -> 204 
+[reg] POST /api/register {"name": "R", "email": "reg9@example.com", "password": "***", "password_confirmation": "***", "role": "mentee", "timezone": "UTC"}
+  -> 201 {"data":{"id":10,"name":"R","email":"reg9@example.com","role":"mentee","timezone":"UTC","created_at":"2026-11-30T11:54:13Z"}}
+[reg] GET /sanctum/csrf-cookie 
+  -> 204 
+[reg] POST /api/register {"name": "R", "email": "reg10@example.com", "password": "***", "password_confirmation": "***", "role": "mentee", "timezone": "UTC"}
+  -> 429 {"message":"Too many attempts. Try again in 3598 seconds."}
+[reg] GET /sanctum/csrf-cookie 
+  -> 204 
+[reg] POST /api/register {"name": "R", "email": "reg11@example.com", "password": "***", "password_confirmation": "***", "role": "mentee", "timezone": "UTC"}
+  -> 429 {"message":"Too many attempts. Try again in 3598 seconds."}
+=== THR-03 Register 10 per IP per hour -> PASS | codes=[201, 201, 201, 201, 201, 201, 201, 201, 201, 201, 429, 429]
+
+##### RESET before phase 4d
+reset exit=0
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 200 {"data":[],"links":{"first":"http:\/\/backend:8000\/api\/mentors?page=1","last":"http:\/\/backend:8000\/api\/mentors?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/backend:8000\/api\/mentors?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":"http:\/\/backend:8000\/api\/mentors","per_page":20,"to":null,"total":0},"filters":{"skills":[],"min_price_cents":null,"max_price_cents":null,"from":"2026-11-30T11:
+[pub] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 59 seconds."}
+[pub] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 59 seconds."}
+[pub] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 59 seconds."}
+=== THR-04 Public read endpoints (/api/mentors, profile, slots): 60/min per IP -> 429 -> PASS | 200s=60 429s=3
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 59 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 59 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 59 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 59 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 59 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 59 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 59 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 59 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 59 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 59 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 59 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 59 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 59 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 59 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 59 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 59 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 59 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 59 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 59 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 59 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 59 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 59 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 59 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 59 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 59 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 59 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 59 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 59 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 59 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 59 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 58 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 58 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 58 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 58 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 58 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 58 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 58 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 58 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 58 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 58 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 58 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 58 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 58 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 58 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 58 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 58 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 58 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 58 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 58 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 58 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 58 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 58 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 58 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 58 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 58 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 58 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 58 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 58 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 58 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 58 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 58 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 58 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 58 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 58 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 58 seconds."}
+[m] GET /api/mentors 
+  -> 429 {"message":"Too many attempts. Try again in 58 seconds."}
+=== THR-05 429 body is the friendly JSON message and carries Retry-After -> PASS | 429 58 {'message': 'Too many attempts. Try again in 58 seconds.'}
+
+##### RESET before final cleanup
+reset exit=0
