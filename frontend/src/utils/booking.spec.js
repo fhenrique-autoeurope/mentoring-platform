@@ -8,8 +8,6 @@ import {
   bookingPrice,
   bookingTotalCents,
   parseSkills,
-  sessionPriceCents,
-  slotsPriceCents,
 } from './booking'
 
 const slot = (id, start, end, minutes = 60) => ({ id, starts_at: start, ends_at: end, duration_minutes: minutes })
@@ -49,64 +47,32 @@ describe('checkSelection', () => {
   })
 })
 
-describe('sessionPriceCents', () => {
-  it('prices pro rata and rounds to whole cents', () => {
-    expect(sessionPriceCents(4500, 60)).toBe(4500)
-    expect(sessionPriceCents(4500, 90)).toBe(6750)
-    expect(sessionPriceCents(1000, 20)).toBe(333)
-    expect(sessionPriceCents(0, 60)).toBe(0)
-  })
+describe('bookingPrice (API totals only)', () => {
+  const slot = (id, total, extra = {}) => ({ id, duration_minutes: 45, total_price_cents: total, currency: 'EUR', ...extra })
 
-  it('returns null without a price', () => {
-    expect(sessionPriceCents(null, 60)).toBeNull()
-    expect(sessionPriceCents(undefined, 60)).toBeNull()
-    expect(sessionPriceCents('abc', 60)).toBeNull()
-  })
-})
-
-describe('slotsPriceCents and bookingPrice', () => {
-  const twenty = (id) => ({ id, duration_minutes: 20 })
-
-  it('sums the rounded price of each slot (3 x 20 min at 10.00 is 9.99)', () => {
-    expect(slotsPriceCents(1000, [twenty(1), twenty(2), twenty(3)])).toBe(999)
-    expect(sessionPriceCents(1000, 60)).toBe(1000)
-  })
-
-  it('prices a 30 minute slot pro rata', () => {
-    expect(slotsPriceCents(4500, [{ duration_minutes: 30 }])).toBe(2250)
-  })
-
-  it('returns no price without an hourly price', () => {
-    expect(slotsPriceCents(null, [twenty(1)])).toBeNull()
-    expect(bookingPrice(null, 'EUR', [twenty(1)])).toEqual({ cents: null, text: '', fromApi: false })
-  })
-
-  it('gives the cents and the text, with Free for zero', () => {
-    const { cents, text } = bookingPrice(4500, 'EUR', [{ duration_minutes: 60 }])
-    expect(cents).toBe(4500)
-    expect(text).toMatch(/€45\.00|45,00\s?€/)
-    expect(bookingPrice(0, 'EUR', [{ duration_minutes: 60 }])).toMatchObject({ cents: 0, text: 'Free' })
-  })
-})
-
-describe('API-provided totals', () => {
-  it('adds up total_price_cents from the slots and computes nothing', () => {
-    // 45 min at 33.33/h is 25.00 by the API; a client pro rata would give 2499.75 -> 2500 too,
-    // so use values that differ from any local computation to prove they are read as sent.
-    const slots = [{ duration_minutes: 45, total_price_cents: 2500 }, { duration_minutes: 45, total_price_cents: 2501 }]
-    const result = bookingPrice(3333, 'EUR', slots)
+  it('adds up total_price_cents as sent and computes nothing', () => {
+    // Values that differ from any pro rata of a 33.33 hourly rate prove they are read as sent.
+    const result = bookingPrice([slot(1, 2500), slot(2, 2501)])
     expect(result.cents).toBe(5001)
-    expect(result.fromApi).toBe(true)
+    expect(result.currency).toBe('EUR')
+    expect(result.text).toMatch(/€50\.01|50,01\s?€/)
   })
 
-  it('uses the API total of 0 as Free', () => {
-    expect(bookingPrice(0, 'EUR', [{ duration_minutes: 60, total_price_cents: 0 }]).text).toBe('Free')
+  it('shows Free for a total of 0', () => {
+    expect(bookingPrice([slot(1, 0)])).toMatchObject({ cents: 0, text: 'Free' })
   })
 
-  it('falls back to pro rata when some slot has no total', () => {
-    const result = bookingPrice(4500, 'EUR', [{ duration_minutes: 60, total_price_cents: 4500 }, { duration_minutes: 30 }])
-    expect(result.cents).toBe(6750)
-    expect(result.fromApi).toBe(false)
+  it('is neutral (no price) when a slot has no total, and does not fall back to pro rata', () => {
+    const neutral = { cents: null, text: '', currency: null }
+    expect(bookingPrice([slot(1, 2500), { id: 2, duration_minutes: 30, currency: 'EUR' }])).toEqual(neutral)
+    expect(bookingPrice([{ id: 1, duration_minutes: 60, total_price_cents: '4500', currency: 'EUR' }])).toEqual(neutral)
+    expect(bookingPrice([])).toEqual(neutral)
+  })
+
+  it('is neutral when the currency is missing or mixed', () => {
+    const neutral = { cents: null, text: '', currency: null }
+    expect(bookingPrice([slot(1, 100, { currency: undefined })])).toEqual(neutral)
+    expect(bookingPrice([slot(1, 100), slot(2, 100, { currency: 'USD' })])).toEqual(neutral)
   })
 
   it('reads the booking total and never falls back to the hourly rate', () => {

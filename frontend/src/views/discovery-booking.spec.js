@@ -31,9 +31,9 @@ const profile = {
   timezone: 'Europe/Lisbon',
 }
 
-const s1 = { id: 1, mentor_id: 4, starts_at: '2026-12-08T13:00:00Z', ends_at: '2026-12-08T14:00:00Z', duration_minutes: 60, status: 'open' }
-const s2 = { id: 2, mentor_id: 4, starts_at: '2026-12-08T14:00:00Z', ends_at: '2026-12-08T15:00:00Z', duration_minutes: 60, status: 'open' }
-const s3 = { id: 3, mentor_id: 4, starts_at: '2026-12-09T09:00:00Z', ends_at: '2026-12-09T10:00:00Z', duration_minutes: 60, status: 'open' }
+const s1 = { id: 1, mentor_id: 4, starts_at: '2026-12-08T13:00:00Z', ends_at: '2026-12-08T14:00:00Z', duration_minutes: 60, status: 'open', total_price_cents: 4500, currency: 'EUR' }
+const s2 = { id: 2, mentor_id: 4, starts_at: '2026-12-08T14:00:00Z', ends_at: '2026-12-08T15:00:00Z', duration_minutes: 60, status: 'open', total_price_cents: 4500, currency: 'EUR' }
+const s3 = { id: 3, mentor_id: 4, starts_at: '2026-12-09T09:00:00Z', ends_at: '2026-12-09T10:00:00Z', duration_minutes: 60, status: 'open', total_price_cents: 4500, currency: 'EUR' }
 const page1 = { current_page: 1, last_page: 1 }
 
 /** fetch mock: handlers keyed "METHOD /path" (no query string), receives (url, init). */
@@ -268,7 +268,7 @@ describe('choosing slots on a mentor profile', () => {
       routeFetch({
         'GET /api/user': () => json(200, { data: mentee }),
         'GET /api/users/4/profile': () => json(200, { data: { ...profile, hourly_price_cents: 0 } }),
-        'GET /api/mentors/4/slots': () => json(200, { data: [s1], meta: page1 }),
+        'GET /api/mentors/4/slots': () => json(200, { data: [{ ...s1, total_price_cents: 0 }], meta: page1 }),
       }),
     )
     ;({ wrapper } = await mountAt('/users/4'))
@@ -533,7 +533,7 @@ describe('booking review and confirmation', () => {
   })
 
   it('shows a 30 minute slot priced pro rata and sums per-slot rounding for several slots', async () => {
-    const half = { ...s1, ends_at: '2026-12-08T13:30:00Z', duration_minutes: 30 }
+    const half = { ...s1, ends_at: '2026-12-08T13:30:00Z', duration_minutes: 30, total_price_cents: 2250 }
     vi.stubGlobal('fetch', routes({ 'GET /api/mentors/4/slots': () => json(200, { data: [half], meta: page1 }) }))
     ;({ wrapper } = await mountAt('/users/4/book?slots=1'))
     await until(wrapper, '#review-title')
@@ -541,7 +541,7 @@ describe('booking review and confirmation', () => {
   })
 
   it('shows the API total on the review and on the confirmation (hourly rate is not the price)', async () => {
-    const slot45 = { ...s1, ends_at: '2026-12-08T13:45:00Z', duration_minutes: 45, total_price_cents: 2500 }
+    const slot45 = { ...s1, ends_at: '2026-12-08T13:45:00Z', duration_minutes: 45, total_price_cents: 2500, currency: 'EUR' }
     const booked = [
       { id: 7, slot_id: 1, mentor_id: 4, mentee_id: 9, starts_at: slot45.starts_at, ends_at: slot45.ends_at, duration_minutes: 45, hourly_price_cents: 3333, total_price_cents: 2500, price_cents: 3333, currency: 'EUR', status: 'confirmed' },
     ]
@@ -632,6 +632,25 @@ describe('booking review and confirmation', () => {
     expect(sessionStorage.getItem('booking-key:4:2')).toBeTruthy()
   })
 
+  it('shows no price when a slot has no total (never pro rata from the hourly rate)', async () => {
+    const noTotal = { ...s1, total_price_cents: undefined, currency: undefined }
+    vi.stubGlobal(
+      'fetch',
+      routes({ 'GET /api/mentors/4/slots': () => json(200, { data: [noTotal], meta: page1 }) }),
+    )
+    let router
+    ;({ wrapper, router } = await mountAt('/users/4'))
+    await until(wrapper, '.slot-choice')
+    await wrapper.get('.slot-choice input').setValue(true)
+    expect(wrapper.get('.booking-bar').text()).toContain('1 hour')
+    expect(wrapper.get('.booking-bar').text()).not.toMatch(/€|45[.,]00/)
+    await router.push('/users/4/book?slots=1')
+    await until(wrapper, '#review-title')
+    const review = wrapper.get('#review-title').element.closest('section').textContent
+    expect(review).toContain('The price is shown after you confirm.')
+    expect(review).not.toMatch(/45[.,]00/)
+  })
+
   it('shows a free booking as Free and a retryable load error', async () => {
     let fail = true
     vi.stubGlobal(
@@ -639,6 +658,7 @@ describe('booking review and confirmation', () => {
       routes({
         'GET /api/users/4/profile': () =>
           fail ? json(500, { message: 'x' }) : json(200, { data: { ...profile, hourly_price_cents: 0 } }),
+        'GET /api/mentors/4/slots': () => json(200, { data: [{ ...s1, total_price_cents: 0 }], meta: page1 }),
       }),
     )
     ;({ wrapper } = await mountAt('/users/4/book?slots=1'))

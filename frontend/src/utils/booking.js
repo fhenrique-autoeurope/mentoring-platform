@@ -38,22 +38,6 @@ export function checkSelection(slots, { maxMinutes = BOOKING_RULES.maxContiguous
   return { ok: true, message: '', slots: sorted, totalMinutes }
 }
 
-/** Session price in cents: the hourly price pro rata for `minutes`. null when there is no price. */
-export function sessionPriceCents(hourlyCents, minutes) {
-  if (hourlyCents === null || hourlyCents === undefined || !Number.isFinite(Number(hourlyCents))) return null
-  return Math.round((Number(hourlyCents) * minutes) / 60)
-}
-
-/**
- * Price of several slots: each slot is priced pro rata and rounded to a whole
- * cent, then summed (so 3 x 20 min at 10.00 is 3 x 3.33, as the API prices
- * each slot as its own booking). null when there is no price.
- */
-export function slotsPriceCents(hourlyCents, slots) {
-  if (hourlyCents === null || hourlyCents === undefined || !Number.isFinite(Number(hourlyCents))) return null
-  return slots.reduce((sum, slot) => sum + sessionPriceCents(hourlyCents, Number(slot.duration_minutes) || 0), 0)
-}
-
 /**
  * What one booking costs, as the API says: `total_price_cents`. Returns null
  * when it is missing: `price_cents` is the HOURLY rate, so it is never a
@@ -65,19 +49,21 @@ export function bookingTotalCents(booking) {
 
 /**
  * THE place where the price shown before booking is decided (picker and
- * review both call it). Uses `total_price_cents` from each slot when the API
- * sends it (nothing is computed here, the totals are only added up, as each
- * slot is its own booking). Until the API sends it, it falls back to pro rata
- * from the hourly price: remove the fallback then.
- * Returns {cents, text, fromApi}: text is '' without a price, 'Free' for 0.
+ * review both call it): the sum of `total_price_cents` of the chosen slots,
+ * exactly as the API sends it (each slot is its own booking). Nothing is
+ * computed from the hourly price. When a slot has no total the state is
+ * neutral: {cents: null, text: ''} and the screens show no price.
+ * text is 'Free' for 0.
  */
-export function bookingPrice(hourlyCents, currency, slots) {
-  const fromApi = slots.length > 0 && slots.every((slot) => Number.isInteger(slot.total_price_cents))
-  const cents = fromApi
-    ? slots.reduce((sum, slot) => sum + slot.total_price_cents, 0)
-    : slotsPriceCents(hourlyCents, slots)
-  if (cents === null) return { cents: null, text: '', fromApi: false }
-  return { cents, text: cents === 0 ? 'Free' : formatPrice(cents, currency), fromApi }
+export function bookingPrice(slots) {
+  if (!slots.length || !slots.every((slot) => Number.isInteger(slot.total_price_cents))) {
+    return { cents: null, text: '', currency: null }
+  }
+  const cents = slots.reduce((sum, slot) => sum + slot.total_price_cents, 0)
+  const currency = slots[0].currency
+  // Mixed or missing currencies cannot be added up into one amount.
+  if (!currency || slots.some((slot) => slot.currency !== currency)) return { cents: null, text: '', currency: null }
+  return { cents, text: cents === 0 ? 'Free' : formatPrice(cents, currency), currency }
 }
 
 /** "2026-12-31" plus 1 day is "2027-01-01". */
