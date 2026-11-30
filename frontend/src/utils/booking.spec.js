@@ -5,8 +5,11 @@ import {
   checkSelection,
   filtersFromQuery,
   filtersToQuery,
+  bookingPrice,
+  bookingTotalCents,
   parseSkills,
   sessionPriceCents,
+  slotsPriceCents,
 } from './booking'
 
 const slot = (id, start, end, minutes = 60) => ({ id, starts_at: start, ends_at: end, duration_minutes: minutes })
@@ -58,6 +61,61 @@ describe('sessionPriceCents', () => {
     expect(sessionPriceCents(null, 60)).toBeNull()
     expect(sessionPriceCents(undefined, 60)).toBeNull()
     expect(sessionPriceCents('abc', 60)).toBeNull()
+  })
+})
+
+describe('slotsPriceCents and bookingPrice', () => {
+  const twenty = (id) => ({ id, duration_minutes: 20 })
+
+  it('sums the rounded price of each slot (3 x 20 min at 10.00 is 9.99)', () => {
+    expect(slotsPriceCents(1000, [twenty(1), twenty(2), twenty(3)])).toBe(999)
+    expect(sessionPriceCents(1000, 60)).toBe(1000)
+  })
+
+  it('prices a 30 minute slot pro rata', () => {
+    expect(slotsPriceCents(4500, [{ duration_minutes: 30 }])).toBe(2250)
+  })
+
+  it('returns no price without an hourly price', () => {
+    expect(slotsPriceCents(null, [twenty(1)])).toBeNull()
+    expect(bookingPrice(null, 'EUR', [twenty(1)])).toEqual({ cents: null, text: '', fromApi: false })
+  })
+
+  it('gives the cents and the text, with Free for zero', () => {
+    const { cents, text } = bookingPrice(4500, 'EUR', [{ duration_minutes: 60 }])
+    expect(cents).toBe(4500)
+    expect(text).toMatch(/€45\.00|45,00\s?€/)
+    expect(bookingPrice(0, 'EUR', [{ duration_minutes: 60 }])).toMatchObject({ cents: 0, text: 'Free' })
+  })
+})
+
+describe('API-provided totals', () => {
+  it('adds up total_price_cents from the slots and computes nothing', () => {
+    // 45 min at 33.33/h is 25.00 by the API; a client pro rata would give 2499.75 -> 2500 too,
+    // so use values that differ from any local computation to prove they are read as sent.
+    const slots = [{ duration_minutes: 45, total_price_cents: 2500 }, { duration_minutes: 45, total_price_cents: 2501 }]
+    const result = bookingPrice(3333, 'EUR', slots)
+    expect(result.cents).toBe(5001)
+    expect(result.fromApi).toBe(true)
+  })
+
+  it('uses the API total of 0 as Free', () => {
+    expect(bookingPrice(0, 'EUR', [{ duration_minutes: 60, total_price_cents: 0 }]).text).toBe('Free')
+  })
+
+  it('falls back to pro rata when some slot has no total', () => {
+    const result = bookingPrice(4500, 'EUR', [{ duration_minutes: 60, total_price_cents: 4500 }, { duration_minutes: 30 }])
+    expect(result.cents).toBe(6750)
+    expect(result.fromApi).toBe(false)
+  })
+
+  it('reads the booking total and never falls back to the hourly rate', () => {
+    expect(bookingTotalCents({ total_price_cents: 2500, price_cents: 3333 })).toBe(2500)
+    // price_cents is the hourly rate: never a fallback for the total.
+    expect(bookingTotalCents({ price_cents: 3333 })).toBeNull()
+    expect(bookingTotalCents({ total_price_cents: '2500' })).toBeNull()
+    expect(bookingTotalCents(null)).toBeNull()
+    expect(bookingTotalCents({ total_price_cents: 0 })).toBe(0)
   })
 })
 
@@ -125,6 +183,18 @@ describe('buildSearchParams', () => {
       { timeZone: zone },
     )
     expect(Object.keys(errors).sort()).toEqual(['from', 'max', 'min', 'skill', 'to'])
+  })
+
+  it('rejects prices above what the API accepts (1,000,000 cents)', () => {
+    expect(buildSearchParams({ max: '10000' }, { timeZone: zone }).errors).toEqual({})
+    expect(buildSearchParams({ max: '10000.01' }, { timeZone: zone }).errors.max).toContain('up to 10000')
+    const huge = buildSearchParams({ min: '9'.repeat(22) }, { timeZone: zone })
+    expect(huge.errors.min).toContain('up to 10000')
+  })
+
+  it('rejects a window longer than 365 days', () => {
+    expect(buildSearchParams({ from: '2026-01-01', to: '2026-12-31' }, { timeZone: zone }).errors).toEqual({})
+    expect(buildSearchParams({ from: '2026-01-01', to: '2027-01-01' }, { timeZone: zone }).errors.to).toContain('365')
   })
 
   it('checks that ranges are in order', () => {
