@@ -105,3 +105,76 @@ Update your own account. All fields optional.
 ### Roles
 
 Mentor-only endpoints answer `403` to mentees and the other way round. Each endpoint below states its role.
+
+## Profiles (card 03)
+
+Every account has a profile from registration on (fields empty until edited). The name and time zone come from the account; change them with `PATCH /api/user`.
+
+### Profile object
+
+```json
+{
+  "user_id": 1,
+  "name": "Ana Mentor",
+  "role": "mentor",
+  "bio": "Backend developer, 10 years of PHP.",
+  "skills": ["laravel", "php", "sql"],
+  "experience_level": "senior",
+  "links": [{ "label": "GitHub", "url": "https://github.com/ana" }],
+  "avatar_url": "https://example.com/ana.png",
+  "hourly_price_cents": 4500,
+  "currency": "EUR",
+  "timezone": "Europe/Lisbon",
+  "updated_at": "2026-11-30T10:05:00Z"
+}
+```
+
+- `skills`: lowercase strings, in the order they were sent.
+- `experience_level`: `junior` | `mid` | `senior` | `lead` | `null`.
+- `hourly_price_cents`: integer minor units (`4500` = 45.00). Always `null` for mentees. `currency` is `null` for mentees.
+- **Currency is provisional:** `"EUR"` comes from config (`MARKETPLACE_CURRENCY`) until the product decision on card 21. Show prices as display-only; no payments in MVP.
+- The email is never part of a profile.
+
+### `GET /api/profile` (signed in)
+
+Your own profile, plus `missing_fields`: the empty fields, so the UI can show what is incomplete.
+
+```json
+{ "data": { "...": "Profile fields", "missing_fields": ["avatar_url", "hourly_price_cents"] } }
+```
+
+Possible values: `bio`, `skills`, `experience_level`, `links`, `avatar_url`, and `hourly_price_cents` (mentors only).
+
+### `PUT /api/profile` or `PATCH /api/profile` (signed in)
+
+Both are **partial**: only the fields you send change. Send `null` to clear a field, or `[]` to clear a list.
+
+```json
+{
+  "bio": "Backend developer, 10 years of PHP.",
+  "skills": ["Laravel", "PHP", "SQL"],
+  "experience_level": "senior",
+  "links": [{ "label": "GitHub", "url": "https://github.com/ana" }],
+  "avatar_url": "https://example.com/ana.png",
+  "hourly_price_cents": 4500
+}
+```
+
+| Field | Rules |
+| --- | --- |
+| `bio` | string, max 2000, nullable |
+| `skills` | array, max 20 items; each 1–50 chars, no duplicates (case-insensitive). Replaces the whole list |
+| `experience_level` | `junior` \| `mid` \| `senior` \| `lead`, nullable |
+| `links` | array, max 5, of `{label (max 50), url (http/https, max 255)}`, no other keys; nullable |
+| `avatar_url` | http/https URL, max 2048, nullable. No file upload in v1 |
+| `hourly_price_cents` | **mentors only**: integer 0–1,000,000, nullable. Sent by a mentee → `422` |
+
+→ `200 {"data": Profile + missing_fields}`. Errors: `401`, `422`.
+
+### `GET /api/users/{id}/profile`
+
+Public profile (no `missing_fields`, no email).
+
+- Mentor profiles: visible to everyone, also signed-out visitors.
+- Mentee profiles: signed-in users only; signed-out → `401`.
+- Unknown id → `404`.
