@@ -20,4 +20,17 @@ return [
         'max_days_ahead' => (int) env('SLOT_MAX_DAYS_AHEAD', 365),
     ],
 
+    /*
+    | Booking rules (PROVISIONAL, from the product owner; card 21). A request
+    | books whole slots of one mentor, up to `max_contiguous_minutes` in total;
+    | each slot becomes its own booking with a price snapshot in `currency`.
+    | Booking snapshots are BRL as decided by the product owner; the display
+    | currency above stays separate until the product decision is published.
+    */
+    'bookings' => [
+        'max_contiguous_minutes' => (int) env('BOOKING_MAX_CONTIGUOUS_MINUTES', 3 * 60),
+        'cancel_before_hours' => (int) env('BOOKING_CANCEL_BEFORE_HOURS', 24),
+        'currency' => env('BOOKING_CURRENCY', 'BRL'),
+    ],
+
 ];

@@ -4,6 +4,8 @@ use App\Http\Controllers\Api\Auth\AuthController;
 use App\Http\Controllers\Api\Auth\CurrentUserController;
 use App\Http\Controllers\Api\Availability\MentorSlotsController;
 use App\Http\Controllers\Api\Availability\MySlotsController;
+use App\Http\Controllers\Api\Booking\BookingController;
+use App\Http\Controllers\Api\Booking\MentorBookingController;
 use App\Http\Controllers\Api\Profile\MyProfileController;
 use App\Http\Controllers\Api\Profile\PublicProfileController;
 use App\Http\Controllers\Api\Search\MentorSearchController;
@@ -31,6 +33,20 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::patch('/{slot}', [MySlotsController::class, 'update'])->whereNumber('slot');
         Route::delete('/{slot}', [MySlotsController::class, 'destroy'])->whereNumber('slot');
     });
+
+    // Bookings and sessions, mentee only (card 06)
+    Route::middleware('role:mentee')->prefix('/bookings')->group(function () {
+        Route::get('/', [BookingController::class, 'index']);
+        Route::post('/', [BookingController::class, 'store'])->middleware('throttle:booking');
+    });
+
+    // Either party in a session may cancel; the policy restricts it to the two of them.
+    Route::delete('/bookings/{booking}', [BookingController::class, 'destroy'])
+        ->middleware('role:mentee,mentor')
+        ->whereNumber('booking');
+
+    // The mentor's bookings, so they can see and cancel a session (card 06)
+    Route::middleware('role:mentor')->get('/me/bookings', [MentorBookingController::class, 'index']);
 });
 
 // Public profiles: mentors visible to everyone, mentees to signed-in users (card 03)

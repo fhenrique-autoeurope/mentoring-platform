@@ -201,7 +201,7 @@ A slot is a block of free time a mentor offers. Times are stored and returned in
 }
 ```
 
-`status`: `open` | `booked`. Booking itself is card 06; until then every slot is `open`.
+`status`: `open` | `booked`. `booked` slots have a booking (card 06); cancelling reopens them.
 
 ### Rules for creating and moving slots
 
@@ -212,7 +212,7 @@ A slot is a block of free time a mentor offers. Times are stored and returned in
 | Start is in the future, at most 365 days ahead | `422` on `starts_at` |
 | End after start; length 15 min to 12 h | `422` on `ends_at` |
 | No overlap with any of the mentor's other slots (open or booked) | `422` on `starts_at`, the message names the conflicting slot |
-| Booked slots cannot be moved or deleted (needs a cancellation rule, card 21) | `409` |
+| Booked slots cannot be moved or deleted (cancel the booking instead, card 06) | `409` |
 | Slots that have started cannot be moved or deleted | `409` |
 
 The length limits and the 365 days are **provisional** (config `marketplace.slots`) until the booking rules decision (card 21).
@@ -316,3 +316,65 @@ All parameters are read from the **query string**; a request body is ignored.
 - `bio_excerpt`: the first 200 characters of the bio, with `...` when cut.
 - **Empty states:** `filters` echoes what was applied (skills lowercased, `from` clamped to now), so the UI can suggest which filter to relax. `available_mentors_total` is the number of bookable mentors with **no** filters: `0` means nobody is available yet; `> 0` with an empty `data` means nothing matches the filters.
 - Errors: `422` for invalid query values. Rate limit: 60 requests per IP per minute → `429`.
+
+## Bookings and sessions (card 06)
+
+Booking rules are **provisional**, from the product owner (card 21): one booking covers one or more **whole** slots of a single mentor. The slots must be adjacent (no gap) and total at most **3 contiguous hours**. Each slot becomes its own booking with a snapshot of the mentor's hourly price at booking time. Free mentors (price `0`) can be booked. No payment is taken. Booking snapshots are in `BRL` per the provisional product decision; profile prices still use the `EUR` placeholder from `config('marketplace.currency')`. These two currencies differ until the product decision (card 21) is published, so clients must show the currency field from each response rather than assuming one currency across the app.
+
+### Booking object
+
+```json
+{
+  "id": 12,
+  "slot_id": 8,
+  "mentor_id": 1,
+  "mentee_id": 2,
+  "starts_at": "2026-12-08T10:00:00Z",
+  "ends_at": "2026-12-08T11:00:00Z",
+  "duration_minutes": 60,
+  "price_cents": 4500,
+  "currency": "BRL",
+  "status": "confirmed",
+  "cancelled_at": null,
+  "cancelled_by": null,
+  "mentor": { "id": 1, "name": "Ana Mentor" }
+}
+```
+
+`starts_at` and `ends_at` are snapshots taken at booking time; they do not change if the slot is later moved or removed. `status`: `confirmed` | `cancelled`; `cancelled_at` and `cancelled_by` (user id of the participant who cancelled) are `null` until cancellation. A mentee sees `mentor` (id, name); a mentor sees `mentee` (id, name, bio). No email or contact details are exposed. Times are UTC, ISO 8601 with `Z`.
+
+### `POST /api/bookings` (mentee)
+
+```http
+Idempotency-Key: 7f3c1e2a-...
+Content-Type: application/json
+
+{ "slot_ids": [8, 9] }
+```
+
+`Idempotency-Key` is **required** (1–255 characters). `slot_ids` is a non-empty list of distinct slot ids. The write is atomic: either every slot is booked or none is. Replaying the same key returns the original bookings (`201`) instead of booking twice; reusing a key with different slots returns `409`.
+
+→ `201 {"data": [Booking, ...]}`. Errors:
+
+| Status | When |
+| --- | --- |
+| `401` / `403` | Guest / mentor |
+| `422` | Missing key, invalid `slot_ids`, slots from different mentors, a gap between slots, over 3 hours, or a mentor with no price |
+| `404` | An unknown slot id (or a slot that belongs to a non-mentor) |
+| `409` | A slot already booked or started, the idempotency key reused for another payload, or a concurrent booking won the race |
+
+Rate limit: 10 requests per mentee per minute → `429` with `Retry-After`.
+
+### `GET /api/bookings` (mentee)
+
+The mentee's own sessions, past and upcoming, earliest first. Query: `from`, `to` (ISO 8601 with offset; a session is included when its slot starts at or after `from` and before `to`), `status` (`confirmed` | `cancelled`), `per_page` (1–100, default 50), `page`. Paginated like `/api/me/slots`. Mentors: `403`. Guests: `401`.
+
+### `GET /api/me/bookings` (mentor)
+
+The bookings on the signed-in mentor's slots, with the mentee's name and bio. Same query parameters and pagination as `GET /api/bookings`. Mentees: `403`. Guests: `401`.
+
+### `DELETE /api/bookings/{id}` (mentee or mentor in the session)
+
+Cancels the session and reopens the slot. Allowed up to 24 hours before the slot starts. The mentee and the mentor may cancel; anyone else gets `403`. Cancelling an already cancelled session is idempotent (`204`). Unknown id: `404`. Cancelling less than 24 hours before the start (or after it started): `409`.
+
+→ `204` with no body.
