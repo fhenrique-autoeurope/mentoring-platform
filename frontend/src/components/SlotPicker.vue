@@ -56,8 +56,7 @@ if (unavailableNotice.value) {
 }
 
 const check = computed(() => checkSelection(slots.value.filter((slot) => selected.value.includes(slot.id))))
-const hourly = computed(() => props.profile.hourly_price_cents)
-const priceText = computed(() => bookingPrice(hourly.value, props.profile.currency, check.value.slots).text)
+const priceText = computed(() => bookingPrice(check.value.slots).text)
 
 async function loadMore() {
   loadingMore.value = true

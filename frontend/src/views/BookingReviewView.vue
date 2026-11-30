@@ -45,7 +45,7 @@ const bookings = ref(null)
 const idempotencyKey = ref('')
 
 const hourly = computed(() => profile.value?.hourly_price_cents ?? null)
-const price = computed(() => bookingPrice(hourly.value, profile.value?.currency, selection.value?.slots ?? []))
+const price = computed(() => bookingPrice(selection.value?.slots ?? []))
 const priceCents = computed(() => price.value.cents)
 const priceText = computed(() => price.value.text)
 // Prices of what was booked, from the API's total_price_cents only. When a
@@ -245,7 +245,7 @@ watch(() => [route.params.id, route.query.slots], load, { immediate: true })
                   ({{ formatPrice(hourly, profile.currency) }} per hour)
                 </span>
               </template>
-              <template v-else>Not set</template>
+              <template v-else>The price is shown after you confirm.</template>
               <br />
               <span class="muted">
                 The price is fixed when you confirm and shown again on the confirmation. No payment is taken in the app.
