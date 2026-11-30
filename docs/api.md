@@ -270,12 +270,14 @@ Finds **bookable** mentors: role mentor, hourly price set, and at least one `ope
 | Query | Meaning |
 | --- | --- |
 | `skill` | Comma-separated, case-insensitive, max 5: `skill=laravel,vue`. A mentor must have **all** of them |
-| `min_price_cents`, `max_price_cents` | Inclusive hourly price range, integers 0–1,000,000; max ≥ min |
+| `min_price_cents`, `max_price_cents` | Inclusive hourly price range: plain digits only, 0–1,000,000, e.g. `4500` (`true`, `45.0`, `1e3`, `+5`, `04500` → `422`); max ≥ min |
 | `from`, `to` | ISO 8601 with an offset. Slots that start at or after `from` and before `to`. `from` defaults to now (and is never earlier than now); no `to` = no end. Window at most 366 days. To search "a day" in the user's zone, send that day's local midnight with the user's offset, e.g. `from=2026-12-09T00:00:00+09:00&to=2026-12-10T00:00:00+09:00` |
 | `per_page` | 1–50, default 20 |
 | `page` | Page number |
 
 Sort: earliest matching slot first, then lower price, then id.
+
+All parameters are read from the **query string**; a request body is ignored.
 
 ```json
 {

@@ -215,6 +215,74 @@ class MentorSearchTest extends TestCase
         $this->search($query)->assertUnprocessable()->assertJsonValidationErrors($field);
     }
 
+    /** @return array<string, array{string}> */
+    public static function nonIntegerPrices(): array
+    {
+        return [
+            'true' => ['true'], 'decimal' => ['45.5'], 'float zero' => ['4500.0'], 'exponent' => ['1e3'],
+            'plus sign' => ['+4500'], 'negative zero' => ['-0'], 'leading zero' => ['04500'], 'hex' => ['0x10'],
+            'words' => ['cheap'], 'too high' => ['1000001'],
+        ];
+    }
+
+    #[DataProvider('nonIntegerPrices')]
+    public function test_price_filters_accept_only_plain_integers(string $value): void
+    {
+        $this->search(['min_price_cents' => $value])->assertUnprocessable()->assertJsonValidationErrors('min_price_cents');
+        $this->search(['max_price_cents' => $value])->assertUnprocessable()->assertJsonValidationErrors('max_price_cents');
+    }
+
+    public function test_price_filter_as_array_is_rejected(): void
+    {
+        $this->getJson('/api/mentors?min_price_cents[]=1')->assertUnprocessable()->assertJsonValidationErrors('min_price_cents');
+    }
+
+    public function test_plain_digit_prices_still_work(): void
+    {
+        $mentor = $this->mentor('Ana', 4500, [], ['2026-12-08 10:00']);
+
+        $this->search(['min_price_cents' => '0', 'max_price_cents' => '4500'])
+            ->assertOk()
+            ->assertJsonPath('data.*.user_id', [$mentor->id])
+            ->assertJsonPath('filters.min_price_cents', 0)
+            ->assertJsonPath('filters.max_price_cents', 4500);
+    }
+
+    public function test_json_body_on_the_get_is_ignored(): void
+    {
+        $cheap = $this->mentor('Cheap', 1000, [], ['2026-12-08 10:00']);
+        $this->mentor('Pricey', 9000, [], ['2026-12-08 11:00']);
+
+        // A boolean or float in a JSON body must neither validate nor filter.
+        $this->call('GET', '/api/mentors?max_price_cents=2000', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'], '{"max_price_cents": true, "min_price_cents": 4500.5}')
+            ->assertOk()
+            ->assertJsonPath('data.*.user_id', [$cheap->id])
+            ->assertJsonPath('filters.min_price_cents', null);
+    }
+
+    public function test_without_filters_the_available_total_needs_no_extra_query(): void
+    {
+        $this->mentor('A', 5000, [], ['2026-12-08 10:00']);
+        $this->mentor('B', 5000, [], ['2026-12-09 10:00']);
+
+        DB::enableQueryLog();
+        $unfiltered = $this->search()->assertJsonPath('available_mentors_total', 2)->assertJsonPath('meta.total', 2);
+        $unfilteredQueries = count(DB::getQueryLog());
+        DB::flushQueryLog();
+        $this->search(['max_price_cents' => '9000'])->assertJsonPath('available_mentors_total', 2);
+        $filteredQueries = count(DB::getQueryLog());
+
+        $this->assertSame($filteredQueries - 1, $unfilteredQueries);
+    }
+
+    public function test_available_total_still_counts_everyone_when_filters_match_nothing(): void
+    {
+        $this->mentor('A', 5000, ['php'], ['2026-12-08 10:00']);
+
+        $this->search(['skill' => 'rust'])->assertJsonPath('data', [])->assertJsonPath('available_mentors_total', 1);
+        $this->search(['from' => '2026-12-20T00:00:00Z'])->assertJsonPath('data', [])->assertJsonPath('available_mentors_total', 1);
+    }
+
     public function test_is_public_and_rate_limited(): void
     {
         for ($i = 0; $i < AppServiceProvider::PUBLIC_PER_IP_PER_MINUTE; $i++) {
