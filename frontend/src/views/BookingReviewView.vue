@@ -1,22 +1,21 @@
 <script setup>
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { api, unwrap } from '../api/client'
-import { createBookings, listMentorSlots, newIdempotencyKey } from '../api/mentors'
+import { bookingKeyFor, createBookings, forgetBookingKey, listMentorSlots } from '../api/mentors'
 import EmptyState from '../components/EmptyState.vue'
 import ErrorState from '../components/ErrorState.vue'
 import LoadingState from '../components/LoadingState.vue'
 import LocalDateTime from '../components/LocalDateTime.vue'
 import { formatMinutes } from '../config/slotRules'
 import { useAuthStore } from '../stores/auth'
-import { checkSelection, sessionPriceCents } from '../utils/booking'
+import { bookingPrice, checkSelection } from '../utils/booking'
 import { timeZoneLabel } from '../utils/datetime'
 import { formatPrice } from '../utils/money'
 
 // Final review before booking: /users/:id/book?slots=8,9. The slots are read
 // again from the API, so a reload works and a slot that was taken meanwhile is
 // caught before the mentee confirms.
-const MAX_SLOT_PAGES = 10
 
 const route = useRoute()
 const router = useRouter()
@@ -40,17 +39,15 @@ const submitting = ref(false)
 const submitError = ref(null)
 const confirmation = ref(null)
 const bookings = ref(null)
-// One key per review: if the first request times out or is repeated, the API
-// returns the original bookings instead of booking twice.
-const idempotencyKey = newIdempotencyKey()
+// One key per set of slots, kept in sessionStorage: if a confirm times out and
+// the mentee comes back, the API returns the original bookings instead of
+// booking twice or saying "taken".
+const idempotencyKey = ref('')
 
 const hourly = computed(() => profile.value?.hourly_price_cents ?? null)
-const totalMinutes = computed(() => selection.value?.totalMinutes ?? 0)
-const priceCents = computed(() => sessionPriceCents(hourly.value, totalMinutes.value))
-const priceText = computed(() => {
-  if (priceCents.value === null) return ''
-  return priceCents.value === 0 ? 'Free' : formatPrice(priceCents.value, profile.value.currency)
-})
+const price = computed(() => bookingPrice(hourly.value, profile.value?.currency, selection.value?.slots ?? []))
+const priceCents = computed(() => price.value.cents)
+const priceText = computed(() => price.value.text)
 const bookedTotal = computed(() => {
   const list = bookings.value ?? []
   if (!list.length || new Set(list.map((b) => b.currency)).size !== 1) return ''
@@ -67,24 +64,30 @@ function backToChoices(unavailable) {
   })
 }
 
+// Read pages until every wanted slot is found or the last page is reached,
+// so a slot far down a long list is never reported as gone by mistake.
 async function loadOpenSlots(ids) {
   const found = []
-  for (let page = 1; page <= MAX_SLOT_PAGES; page++) {
+  for (let page = 1; ; page++) {
     const body = await listMentorSlots(mentorId.value, { page })
     found.push(...(body?.data ?? []))
     const last = body?.meta?.last_page ?? 1
-    if (ids.every((id) => found.some((slot) => slot.id === id)) || page >= last) break
+    if (ids.every((id) => found.some((slot) => slot.id === id)) || page >= last) return found
   }
-  return found
 }
 
 async function load() {
   loading.value = true
   loadError.value = null
+  profile.value = null
+  selection.value = null
+  bookings.value = null
+  submitError.value = null
   try {
     if (!wantedIds.value.length) return backToChoices(false)
     profile.value = unwrap(await api.get(`/api/users/${mentorId.value}/profile`))
     if (profile.value.role !== 'mentor') return backToChoices(false)
+    idempotencyKey.value = bookingKeyFor(mentorId.value, wantedIds.value)
     const open = await loadOpenSlots(wantedIds.value)
     const chosen = wantedIds.value.map((id) => open.find((slot) => slot.id === id))
     if (chosen.some((slot) => !slot)) return backToChoices(true)
@@ -104,14 +107,16 @@ async function confirm() {
   try {
     bookings.value = await createBookings(
       selection.value.slots.map((slot) => slot.id),
-      idempotencyKey,
+      idempotencyKey.value,
     )
+    forgetBookingKey(mentorId.value, wantedIds.value)
     // Move focus to the confirmation so screen readers announce it.
     await nextTick()
     confirmation.value?.focus()
   } catch (err) {
     // 404/409: someone else got the time (or it started). Go back to the choices.
     if (err.status === 409 || err.status === 404) {
+      forgetBookingKey(mentorId.value, wantedIds.value)
       await backToChoices(true)
       return
     }
@@ -121,7 +126,9 @@ async function confirm() {
   }
 }
 
-onMounted(load)
+// Run on arrival and whenever the chosen slots or the mentor change (history,
+// edited URL): the component is reused, so the data and the key must follow.
+watch(() => [route.params.id, route.query.slots], load, { immediate: true })
 </script>
 
 <template>

@@ -5,8 +5,10 @@ import {
   checkSelection,
   filtersFromQuery,
   filtersToQuery,
+  bookingPrice,
   parseSkills,
   sessionPriceCents,
+  slotsPriceCents,
 } from './booking'
 
 const slot = (id, start, end, minutes = 60) => ({ id, starts_at: start, ends_at: end, duration_minutes: minutes })
@@ -58,6 +60,31 @@ describe('sessionPriceCents', () => {
     expect(sessionPriceCents(null, 60)).toBeNull()
     expect(sessionPriceCents(undefined, 60)).toBeNull()
     expect(sessionPriceCents('abc', 60)).toBeNull()
+  })
+})
+
+describe('slotsPriceCents and bookingPrice', () => {
+  const twenty = (id) => ({ id, duration_minutes: 20 })
+
+  it('sums the rounded price of each slot (3 x 20 min at 10.00 is 9.99)', () => {
+    expect(slotsPriceCents(1000, [twenty(1), twenty(2), twenty(3)])).toBe(999)
+    expect(sessionPriceCents(1000, 60)).toBe(1000)
+  })
+
+  it('prices a 30 minute slot pro rata', () => {
+    expect(slotsPriceCents(4500, [{ duration_minutes: 30 }])).toBe(2250)
+  })
+
+  it('returns no price without an hourly price', () => {
+    expect(slotsPriceCents(null, [twenty(1)])).toBeNull()
+    expect(bookingPrice(null, 'EUR', [twenty(1)])).toEqual({ cents: null, text: '' })
+  })
+
+  it('gives the cents and the text, with Free for zero', () => {
+    const { cents, text } = bookingPrice(4500, 'EUR', [{ duration_minutes: 60 }])
+    expect(cents).toBe(4500)
+    expect(text).toMatch(/€45\.00|45,00\s?€/)
+    expect(bookingPrice(0, 'EUR', [{ duration_minutes: 60 }])).toEqual({ cents: 0, text: 'Free' })
   })
 })
 
@@ -125,6 +152,18 @@ describe('buildSearchParams', () => {
       { timeZone: zone },
     )
     expect(Object.keys(errors).sort()).toEqual(['from', 'max', 'min', 'skill', 'to'])
+  })
+
+  it('rejects prices above what the API accepts (1,000,000 cents)', () => {
+    expect(buildSearchParams({ max: '10000' }, { timeZone: zone }).errors).toEqual({})
+    expect(buildSearchParams({ max: '10000.01' }, { timeZone: zone }).errors.max).toContain('up to 10000')
+    const huge = buildSearchParams({ min: '9'.repeat(22) }, { timeZone: zone })
+    expect(huge.errors.min).toContain('up to 10000')
+  })
+
+  it('rejects a window longer than 366 days', () => {
+    expect(buildSearchParams({ from: '2026-01-01', to: '2026-12-31' }, { timeZone: zone }).errors).toEqual({})
+    expect(buildSearchParams({ from: '2026-01-01', to: '2027-01-02' }, { timeZone: zone }).errors.to).toContain('366')
   })
 
   it('checks that ranges are in order', () => {

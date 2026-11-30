@@ -23,6 +23,40 @@ export function newIdempotencyKey() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`
 }
 
+const KEY_PREFIX = 'booking-key:'
+
+function keyName(mentorId, slotIds) {
+  return `${KEY_PREFIX}${mentorId}:${[...slotIds].sort((a, b) => a - b).join(',')}`
+}
+
+/**
+ * The Idempotency-Key for booking this set of slots. It is kept in
+ * sessionStorage, so if a confirm times out and the mentee comes back to the
+ * same review, the same key is sent and the API returns the original booking
+ * instead of "slot taken". Falls back to a fresh key when storage is blocked.
+ */
+export function bookingKeyFor(mentorId, slotIds) {
+  const name = keyName(mentorId, slotIds)
+  try {
+    const stored = globalThis.sessionStorage?.getItem(name)
+    if (stored) return stored
+    const key = newIdempotencyKey()
+    globalThis.sessionStorage?.setItem(name, key)
+    return key
+  } catch {
+    return newIdempotencyKey()
+  }
+}
+
+/** Forget the key once the outcome is known (booked, or the slot is really gone). */
+export function forgetBookingKey(mentorId, slotIds) {
+  try {
+    globalThis.sessionStorage?.removeItem(keyName(mentorId, slotIds))
+  } catch {
+    // storage blocked: nothing to forget
+  }
+}
+
 /** POST /api/bookings: books every slot in `slotIds` (atomic). Resolves to Booking[]. */
 export async function createBookings(slotIds, idempotencyKey) {
   const body = await api.post('/api/bookings', { slot_ids: slotIds }, { headers: { 'Idempotency-Key': idempotencyKey } })
