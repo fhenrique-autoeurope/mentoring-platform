@@ -24,6 +24,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'starts_at',
     'ends_at',
     'price_cents',
+    'hourly_price_cents',
+    'total_price_cents',
     'currency',
     'idempotency_key',
     'payload_hash',
@@ -47,6 +49,8 @@ class Booking extends Model
             'ends_at' => 'immutable_datetime',
             'cancelled_at' => 'immutable_datetime',
             'price_cents' => 'integer',
+            'hourly_price_cents' => 'integer',
+            'total_price_cents' => 'integer',
             'status' => BookingStatus::class,
         ];
     }
