@@ -17,6 +17,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // Cookie/session auth for the Vue SPA (Sanctum).
         $middleware->statefulApi();
 
+        $middleware->alias(['role' => \App\Http\Middleware\EnsureUserHasRole::class]);
+
         // Guests on API routes get a 401 JSON response instead of a redirect.
         // Laravel's default redirect needs a `login` route, which this API-only
         // backend does not have (the login page lives in the Vue app).
