@@ -41,7 +41,18 @@ jobs:
         run: |
           php -r 'exit(extension_loaded("pcov") || extension_loaded("xdebug") ? 0 : 1);'
       - name: Tests with coverage gate
-        run: vendor/bin/phpunit --coverage-text --coverage-clover=coverage.xml --min=80
+        run: vendor/bin/phpunit --coverage-text --coverage-clover=coverage.xml
+      - name: Coverage gate (>= 80% lines, 0 statements fails)
+        run: |
+          php -r '
+            $m = simplexml_load_file("coverage.xml")->project->metrics;
+            $total = (int) $m["statements"];
+            $covered = (int) $m["coveredstatements"];
+            if ($total === 0) { fwrite(STDERR, "No statements measured\n"); exit(1); }
+            $pct = round($covered / $total * 100, 2);
+            echo "Line coverage: {$pct}% ({$covered}/{$total})\n";
+            exit($pct >= 80 ? 0 : 1);
+          '
       - uses: actions/upload-artifact@v4
         if: always()
         with:
