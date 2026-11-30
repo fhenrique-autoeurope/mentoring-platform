@@ -87,4 +87,16 @@ class User extends Authenticatable
     {
         return $this->hasMany(AvailabilitySlot::class, 'mentor_id');
     }
+
+    /** @return HasMany<Booking, $this> */
+    public function bookingsAsMentee(): HasMany
+    {
+        return $this->hasMany(Booking::class, 'mentee_id');
+    }
+
+    /** @return HasMany<Booking, $this> */
+    public function bookingsAsMentor(): HasMany
+    {
+        return $this->hasMany(Booking::class, 'mentor_id');
+    }
 }

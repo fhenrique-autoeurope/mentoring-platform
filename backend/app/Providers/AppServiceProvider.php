@@ -19,6 +19,9 @@ class AppServiceProvider extends ServiceProvider
     /** Public read endpoints (profiles, slots, search) per IP per minute. */
     public const PUBLIC_PER_IP_PER_MINUTE = 60;
 
+    /** Booking attempts per signed-in mentee per minute. */
+    public const BOOKING_PER_USER_PER_MINUTE = 10;
+
     /**
      * Register any application services.
      */
@@ -45,6 +48,10 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('register', fn (Request $request) => Limit::perHour(self::REGISTER_PER_IP_PER_HOUR)
             ->by('register-ip|'.$request->ip())
+            ->response(fn (Request $request, array $headers) => TooManyRequests::response($headers)));
+
+        RateLimiter::for('booking', fn (Request $request) => Limit::perMinute(self::BOOKING_PER_USER_PER_MINUTE)
+            ->by('booking-user|'.($request->user()?->id ?? $request->ip()))
             ->response(fn (Request $request, array $headers) => TooManyRequests::response($headers)));
     }
 }

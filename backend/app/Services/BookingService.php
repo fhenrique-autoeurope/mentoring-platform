@@ -1,0 +1,167 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\BookingStatus;
+use App\Enums\SlotStatus;
+use App\Models\AvailabilitySlot;
+use App\Models\Booking;
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Books whole slots and cancels bookings. The guarded UPDATE and the writes run
+ * in one IMMEDIATE transaction (config/database.php): two requests cannot both
+ * pass the open-slot check and a replayed Idempotency-Key returns the original
+ * bookings instead of trying to book the slots twice.
+ */
+class BookingService
+{
+    /**
+     * @param  list<int>  $slotIds
+     * @return Collection<int, Booking>
+     */
+    public function book(User $mentee, array $slotIds, string $idempotencyKey): Collection
+    {
+        // The slot list is a set: ordering it keeps a replay with reordered ids idempotent.
+        $canonicalIds = $slotIds;
+        sort($canonicalIds);
+        $fingerprint = hash('sha256', (string) json_encode($canonicalIds));
+
+        return DB::transaction(function () use ($mentee, $slotIds, $idempotencyKey, $fingerprint) {
+            $replay = Booking::query()
+                ->where('mentee_id', $mentee->id)
+                ->where('idempotency_key', $idempotencyKey)
+                ->with('slot')
+                ->orderBy('id')
+                ->get();
+
+            if ($replay->isNotEmpty()) {
+                if ($replay->first()->payload_hash !== $fingerprint) {
+                    $this->conflict('This Idempotency-Key was already used for a different request.');
+                }
+
+                return $replay;
+            }
+
+            $slots = AvailabilitySlot::query()
+                ->whereIn('id', $slotIds)
+                ->orderBy('starts_at')
+                ->get();
+
+            if ($slots->count() !== count($slotIds)) {
+                $this->notFound('One of the slots was not found.');
+            }
+
+            $rules = config('marketplace.bookings');
+            $errors = [];
+
+            if ($slots->pluck('mentor_id')->unique()->count() !== 1) {
+                $errors['slot_ids'][] = 'All slots in one booking must belong to the same mentor.';
+            }
+
+            $totalMinutes = 0;
+            foreach ($slots as $index => $slot) {
+                if ($index > 0 && ! $slot->starts_at->equalTo($slots[$index - 1]->ends_at)) {
+                    $errors['slot_ids'][] = 'The slots must be contiguous, with no gap between them.';
+                    break;
+                }
+                $totalMinutes += $slot->durationMinutes();
+            }
+
+            if ($totalMinutes > $rules['max_contiguous_minutes']) {
+                $errors['slot_ids'][] = "A booking can cover at most {$rules['max_contiguous_minutes']} contiguous minutes.";
+            }
+
+            if ($errors !== []) {
+                throw ValidationException::withMessages($errors);
+            }
+
+            $mentor = User::query()->findOrFail($slots->first()->mentor_id);
+            if (! $mentor->isMentor()) {
+                $this->notFound('One of the slots was not found.');
+            }
+
+            $price = $mentor->profile?->hourly_price_cents;
+            if ($price === null) {
+                throw ValidationException::withMessages([
+                    'slot_ids' => ['This mentor has not set an hourly price yet.'],
+                ]);
+            }
+
+            $now = CarbonImmutable::now();
+            if ($slots->first()->starts_at->lte($now)) {
+                $this->conflict('This slot has already started.');
+            }
+
+            // The status guard is the race defence: a concurrent booking either
+            // updates zero rows here or we updated them first.
+            $updated = AvailabilitySlot::query()
+                ->whereIn('id', $slotIds)
+                ->where('status', SlotStatus::Open->value)
+                ->where('starts_at', '>', AvailabilitySlot::toDb($now))
+                ->update(['status' => SlotStatus::Booked->value]);
+
+            if ($updated !== count($slotIds)) {
+                $this->conflict('One of these slots is no longer available.');
+            }
+
+            $bookings = new Collection;
+            foreach ($slots as $slot) {
+                $bookings->push(Booking::query()->create([
+                    'slot_id' => $slot->id,
+                    'mentee_id' => $mentee->id,
+                    'mentor_id' => $slot->mentor_id,
+                    'starts_at' => $slot->starts_at,
+                    'price_cents' => $price,
+                    'currency' => $rules['currency'],
+                    'idempotency_key' => $idempotencyKey,
+                    'payload_hash' => $fingerprint,
+                ]));
+            }
+
+            return $bookings->load(['slot', 'mentee.profile', 'mentor']);
+        });
+    }
+
+    public function cancel(Booking $booking): Booking
+    {
+        return DB::transaction(function () use ($booking) {
+            $booking = Booking::query()->lockForUpdate()->findOrFail($booking->getKey());
+
+            if ($booking->isCancelled()) {
+                return $booking->load('slot');
+            }
+
+            $cutoff = CarbonImmutable::now()->addHours((int) config('marketplace.bookings.cancel_before_hours'));
+            if ($booking->starts_at->lte($cutoff)) {
+                $this->conflict('A session can only be cancelled at least 24 hours before it starts.');
+            }
+
+            $booking->update([
+                'status' => BookingStatus::Cancelled->value,
+                'cancelled_at' => CarbonImmutable::now(),
+            ]);
+
+            AvailabilitySlot::query()
+                ->whereKey($booking->slot_id)
+                ->update(['status' => SlotStatus::Open->value]);
+
+            return $booking->load('slot');
+        });
+    }
+
+    private function conflict(string $message): never
+    {
+        throw new HttpResponseException(response()->json(['message' => $message], 409));
+    }
+
+    private function notFound(string $message): never
+    {
+        throw new HttpResponseException(response()->json(['message' => $message], 404));
+    }
+}

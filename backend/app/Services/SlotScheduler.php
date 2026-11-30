@@ -51,7 +51,7 @@ class SlotScheduler
 
     /**
      * Re-read the slot inside the write transaction and refuse to touch it when it
-     * is booked (needs a cancellation/reschedule rule, card 21) or already started.
+     * is booked (cancel the booking instead, card 06) or already started.
      *
      * @throws HttpResponseException 409
      */
