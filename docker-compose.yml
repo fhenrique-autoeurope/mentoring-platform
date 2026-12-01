@@ -18,7 +18,7 @@ services:
       DB_DATABASE: /data/database.sqlite
       # Local only: the Vite dev server proxies to this container from a private
       # Docker network address. Never use this value on a public deployment.
-      TRUSTED_PROXIES: PRIVATE_SUBNETS
+      TRUSTED_PROXIES: 127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
     volumes:
       - ./backend:/var/www/html
       - backend_vendor:/var/www/html/vendor
