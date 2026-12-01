@@ -4,6 +4,7 @@ import { createMemoryHistory } from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.vue'
 import { createAppRouter } from '../router'
+import { handleSessionEnded } from '../router/sessionEnded'
 
 function json(status, body) {
   return new Response(body === undefined ? null : JSON.stringify(body), {
@@ -50,6 +51,59 @@ afterEach(() => {
   wrapper = null
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+})
+
+describe('welcome: session ended and availability', () => {
+  it('asks only for OPEN slots that have not started, and says so', async () => {
+    const fetchMock = routeFetch({
+      'GET /api/user': () => json(200, { data: mentor }),
+      'GET /api/profile': () => profile([]),
+      'GET /api/me/slots': () => slots(0),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    ;({ wrapper } = await mountAt('/welcome'))
+    await until(wrapper, 'ol[aria-label="Steps"]')
+    const call = fetchMock.mock.calls.map(([u]) => new URL(String(u), 'http://x')).find((u) => u.pathname === '/api/me/slots')
+    expect(call.searchParams.get('status')).toBe('open')
+    expect(Date.parse(call.searchParams.get('from'))).toBeGreaterThan(Date.now() - 60_000)
+    expect(wrapper.text()).toContain('at least one open time in the future')
+    // No open future slot (only booked or past ones exist): the step is not done.
+    expect(wrapper.findAll('ol[aria-label="Steps"] > li')[2].get('.badge').text()).toBe('To do')
+  })
+
+  it('sends the user to login with the "session ended" notice when the progress call gets a 401', async () => {
+    vi.stubGlobal(
+      'fetch',
+      routeFetch({
+        'GET /api/user': () => json(200, { data: mentee }),
+        'GET /api/profile': () => json(401, { message: 'Unauthenticated.' }),
+      }),
+    )
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const router = createAppRouter(createMemoryHistory())
+    const stop = handleSessionEnded(pinia, router)
+    await router.push('/welcome')
+    wrapper = mount(App, { global: { plugins: [pinia, router] }, attachTo: document.body })
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('login'))
+    expect(router.currentRoute.value.query).toEqual({ redirect: '/welcome', expired: '1' })
+    await flushPromises()
+    expect(wrapper.text()).toContain('Your session ended')
+    stop()
+  })
+
+  it('does nothing for a 401 when nobody was signed in', async () => {
+    vi.stubGlobal('fetch', routeFetch({ 'GET /api/user': () => json(401, { message: 'Unauthenticated.' }) }))
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const router = createAppRouter(createMemoryHistory())
+    const stop = handleSessionEnded(pinia, router)
+    await router.push('/')
+    wrapper = mount(App, { global: { plugins: [pinia, router] }, attachTo: document.body })
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('home')
+    stop()
+  })
 })
 
 describe('welcome / first-run checklist', () => {
