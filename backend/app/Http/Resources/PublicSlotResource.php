@@ -3,7 +3,6 @@
 namespace App\Http\Resources;
 
 use App\Models\AvailabilitySlot;
-use App\Services\BookingService;
 use Illuminate\Http\Request;
 
 /**
