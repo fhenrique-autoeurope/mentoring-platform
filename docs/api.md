@@ -182,7 +182,7 @@ Public profile (no `missing_fields`, no email).
 - Mentee profiles: signed-in users only. Signed-out visitors get `404 {"message": "Profile not found."}`, exactly like an unknown id, so ids cannot be probed.
 - Read-only: never creates data.
 - Rate limit: 60 requests per IP per minute → `429`.
-- Mentor profiles also include `upcoming_slots`: the next 10 open slots (see Availability), `[]` if none.
+- Mentor profiles also include `upcoming_slots`: the next 10 open slots (see Availability), `[]` if none. Like all public slots they carry `total_price_cents` and `currency`.
 
 ## Availability slots (card 04)
 

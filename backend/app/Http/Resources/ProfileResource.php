@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Models\AvailabilitySlot;
 use App\Models\Profile;
 use App\Support\Iso8601;
 use Illuminate\Http\Request;
@@ -64,8 +65,9 @@ class ProfileResource extends JsonResource
             'missing_fields' => $this->when($this->forOwner, fn () => $this->missingFields()),
             'upcoming_slots' => $this->when(
                 $this->withUpcomingSlots && $isMentor,
-                fn () => SlotResource::collection(
+                fn () => PublicSlotResource::collection(
                     $user->availabilitySlots()->open()->upcoming()->orderBy('starts_at')->limit(self::UPCOMING_SLOTS)->get()
+                        ->each(fn (AvailabilitySlot $slot) => $slot->setRelation('mentor', $user->setRelation('profile', $this->resource)))
                 ),
             ),
         ];
