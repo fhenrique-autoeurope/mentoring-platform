@@ -23,10 +23,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // links, use the public host the browser used instead of the internal
         // service name. Default: trust no proxy, so a client cannot spoof
         // X-Forwarded-For to dodge the per-IP throttles. Set TRUSTED_PROXIES to
-        // the proxy addresses/CIDRs (comma separated) in a deployment; see
+        // the proxy addresses/CIDRs (comma separated) in a deployment; it is read
+        // from config/trustedproxy.php, i.e. after .env is loaded; see
         // docs/deployment.md.
         $middleware->trustProxies(
-            at: array_values(array_filter(array_map('trim', explode(',', (string) env('TRUSTED_PROXIES', ''))))),
             headers: Request::HEADER_X_FORWARDED_FOR
                 | Request::HEADER_X_FORWARDED_HOST
                 | Request::HEADER_X_FORWARDED_PORT
