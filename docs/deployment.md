@@ -42,6 +42,8 @@ The per-IP rate limits (see below) key on `$request->ip()`. Laravel only reads
   (`10.0.0.0/8,172.16.0.0/12,192.168.0.0/16`) are acceptable only when the API
   is reachable solely through your proxy. Always list the CIDRs: Laravel does
   not understand the Symfony keyword `PRIVATE_SUBNETS`.
+- **Where to set it:** either a real environment variable or a line in `.env` works (the value is read from `config/trustedproxy.php`, at request time, after `.env` is loaded). In local Docker the entrypoint copies the compose value into `.env`, because `php artisan serve` does not pass compose env vars to the web server.
+- **Warning:** the local Docker list (`127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16`) is for local development only. Never use it in production; set the real proxy address(es) there.
 - Trusted headers: `X-Forwarded-For`, `-Host`, `-Port`, `-Proto`. Host/proto/port
   make generated links (pagination) use the public host.
 - Local Docker: `docker-compose.yml` sets
@@ -50,6 +52,17 @@ The per-IP rate limits (see below) key on `$request->ip()`. Laravel only reads
   a local-only value; the production default stays empty (trust none).
 - Make sure the backend port is not reachable directly from the internet,
   otherwise a client could still connect from a trusted-range address.
+
+## Smoke check through the Vite proxy (local Docker)
+
+Unit tests call `TrustProxies::at()` directly and cannot see env/.env loading, so check the real stack after changing proxy settings:
+
+```sh
+docker compose up -d --force-recreate backend
+curl -s 'http://localhost:5173/api/mentors/<id>/slots?per_page=1' | grep -o '"next":"[^"]*"'   # host must be localhost:5173, not backend:8000
+```
+
+`links.next` is `null` unless the mentor has 2 or more open slots.
 
 ## Rate limits (per instance, in the app)
 

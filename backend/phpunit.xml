@@ -34,6 +34,9 @@
         <env name="MAIL_MAILER" value="array" force="true"/>
         <env name="QUEUE_CONNECTION" value="sync" force="true"/>
         <env name="SESSION_DRIVER" value="array" force="true"/>
+        <!-- Tests must not depend on the proxies of the machine they run on (.env / compose). -->
+        <env name="TRUSTED_PROXIES" value="" force="true"/>
+        <server name="TRUSTED_PROXIES" value=""/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>

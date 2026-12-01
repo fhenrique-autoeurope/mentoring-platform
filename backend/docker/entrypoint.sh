@@ -33,6 +33,15 @@ else
   printf '\nDB_DATABASE=%s\n' "$DB_FILE" >> .env
 fi
 
+# Same for TRUSTED_PROXIES: php -S does not see the compose env var, so pass it via .env.
+if [ -n "${TRUSTED_PROXIES:-}" ]; then
+  if grep -q '^TRUSTED_PROXIES=' .env; then
+    sed -i "s|^TRUSTED_PROXIES=.*|TRUSTED_PROXIES=${TRUSTED_PROXIES}|" .env
+  else
+    printf 'TRUSTED_PROXIES=%s\n' "$TRUSTED_PROXIES" >> .env
+  fi
+fi
+
 mkdir -p "$(dirname "$DB_FILE")"
 [ -f "$DB_FILE" ] || touch "$DB_FILE"
 
