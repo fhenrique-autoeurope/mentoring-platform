@@ -148,6 +148,7 @@ export async function request(method, path, options = {}) {
     })
   } catch (err) {
     if (err?.name === 'AbortError') throw err
+    console.error('[API] Network error:', method, path, err)
     throw new ApiError(FRIENDLY_MESSAGES[0], { status: 0 })
   }
 
@@ -164,6 +165,7 @@ export async function request(method, path, options = {}) {
       errors: data?.errors,
       data,
     })
+    console.error('[API] Request failed:', method, path, res.status, data?.message || data)
     if (res.status === 401 && notifyUnauthorized) unauthorizedListeners.forEach((fn) => fn(error))
     throw error
   }
