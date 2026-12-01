@@ -57,13 +57,29 @@ class ProxyUrlGenerationTest extends TestCase
             ->assertJsonPath('meta.path', 'http://localhost:5173/api/mentors/'.$this->mentor->id.'/slots');
     }
 
+    /**
+     * The value docker-compose.yml gives the backend. The file is not mounted in the
+     * dev container (only backend/ is), so those tests skip there and run in CI.
+     *
+     * @return list<string>
+     */
+    private function composeTrustedProxies(): array
+    {
+        $file = base_path('../docker-compose.yml');
+        if (! is_file($file)) {
+            $this->markTestSkipped('docker-compose.yml is not available (running inside the dev container).');
+        }
+
+        $this->assertSame(1, preg_match('/TRUSTED_PROXIES:\s*(\S+)/', (string) file_get_contents($file), $m), 'docker-compose.yml must set TRUSTED_PROXIES for the backend');
+
+        return explode(',', $m[1]);
+    }
+
     public function test_links_use_the_public_host_through_the_vite_proxy_with_the_committed_compose_setting(): void
     {
         // The exact value docker-compose.yml gives the backend; the Vite proxy reaches
         // it from a Docker bridge address (here 172.18.0.5), not from 127.0.0.1.
-        preg_match('/TRUSTED_PROXIES:\s*(\S+)/', (string) file_get_contents(base_path('../docker-compose.yml')), $m);
-        $this->assertNotEmpty($m[1] ?? null, 'docker-compose.yml must set TRUSTED_PROXIES for the backend');
-        TrustProxies::at(explode(',', $m[1]));
+        TrustProxies::at($this->composeTrustedProxies());
         TrustProxies::withHeaders(Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_HOST | Request::HEADER_X_FORWARDED_PORT | Request::HEADER_X_FORWARDED_PROTO);
 
         $this->withServerVariables(['REMOTE_ADDR' => '172.18.0.5'])
@@ -75,8 +91,7 @@ class ProxyUrlGenerationTest extends TestCase
 
     public function test_a_public_address_is_not_trusted_by_the_committed_compose_setting(): void
     {
-        preg_match('/TRUSTED_PROXIES:\s*(\S+)/', (string) file_get_contents(base_path('../docker-compose.yml')), $m);
-        TrustProxies::at(explode(',', $m[1]));
+        TrustProxies::at($this->composeTrustedProxies());
         TrustProxies::withHeaders(Request::HEADER_X_FORWARDED_HOST);
 
         $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.9'])
