@@ -3,6 +3,7 @@ import { nextTick, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useDateTime } from '../composables/useDateTime'
+import { navigationError } from '../router/navigationError'
 
 const auth = useAuthStore()
 const route = useRoute()
@@ -42,6 +43,28 @@ async function retrySession() {
     }
   } finally {
     retrying.value = false
+  }
+}
+
+// Opening a page failed (its code could not be loaded): try the same page again.
+const reopening = ref(false)
+async function reopen() {
+  const target = navigationError.value?.to
+  if (!target) {
+    navigationError.value = null
+    return
+  }
+  reopening.value = true
+  // Mark the attempt: if it fails again the router error handler does a full page load.
+  navigationError.value = { ...navigationError.value, retrying: true }
+  try {
+    await router.push(target)
+  } catch {
+    // A failed attempt is already handled by the router error handler (the banner
+    // shows again, or the page does a full reload): nothing more to do here, and
+    // it must not escape as an unhandled promise rejection.
+  } finally {
+    reopening.value = false
   }
 }
 
@@ -95,6 +118,12 @@ async function logout() {
     <p class="alert alert--warning" role="status">
       We could not check whether you are logged in ({{ auth.sessionError.message }})
       <button type="button" class="btn btn--link" :disabled="retrying" @click="retrySession">Retry</button>
+    </p>
+  </div>
+  <div v-if="navigationError" class="container">
+    <p class="alert alert--error" role="alert">
+      {{ navigationError.message }}
+      <button type="button" class="btn btn--link" :disabled="reopening" @click="reopen">Try again</button>
     </p>
   </div>
   <div v-if="logoutError" class="container">

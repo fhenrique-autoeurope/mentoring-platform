@@ -4,7 +4,8 @@ import { FIELD_LABELS } from './profile'
 // decides the steps, what is done and the progress.
 //
 // Required for the progress bar:
-//   mentor: profile essentials, hourly price, first availability slot
+//   mentor: profile essentials, hourly price, first availability (an OPEN slot
+//   that has not started; booked or past slots do not count)
 //   mentee: profile essentials
 // Not counted (optional): avatar and links, and "Find a mentor" for mentees
 // (finding a mentor is a next step, never "done": it must not imply a booking).
@@ -54,7 +55,7 @@ export function buildChecklist({ role, missing = [], hasSlots = false }) {
       {
         key: 'slots',
         title: 'First availability',
-        text: 'Add free time slots to your agenda. You appear in mentor search once you have a price and at least one open slot.',
+        text: 'Add free times to your agenda. You appear in mentor search once you have a price and at least one open time in the future.',
         done: Boolean(hasSlots),
         todo: [],
         to: { name: 'agenda' },

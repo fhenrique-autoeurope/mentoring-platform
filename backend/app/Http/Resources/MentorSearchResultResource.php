@@ -37,7 +37,7 @@ class MentorSearchResultResource extends JsonResource
             'timezone' => $this->timezone,
             'next_slot_at' => Iso8601::utc(Carbon::parse($this->next_slot_at, 'UTC')),
             'matching_slots_count' => (int) $this->matching_slots_count,
-            'slots' => SlotResource::collection($this->matchingSlots),
+            'slots' => PublicSlotResource::collection($this->matchingSlots),
         ];
     }
 }

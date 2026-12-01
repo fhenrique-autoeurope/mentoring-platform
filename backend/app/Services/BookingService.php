@@ -9,6 +9,7 @@ use App\Models\Booking;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -27,24 +28,29 @@ class BookingService
      */
     public function book(User $mentee, array $slotIds, string $idempotencyKey): Collection
     {
+        try {
+            return $this->attemptBook($mentee, $slotIds, $idempotencyKey);
+        } catch (UniqueConstraintViolationException) {
+            // A concurrent request with the same key inserted first and our
+            // transaction rolled back: the replay path now returns its bookings.
+            return $this->attemptBook($mentee, $slotIds, $idempotencyKey);
+        }
+    }
+
+    /**
+     * @param  list<int>  $slotIds
+     * @return Collection<int, Booking>
+     */
+    private function attemptBook(User $mentee, array $slotIds, string $idempotencyKey): Collection
+    {
         // The slot list is a set: ordering it keeps a replay with reordered ids idempotent.
         $canonicalIds = $slotIds;
         sort($canonicalIds);
         $fingerprint = hash('sha256', (string) json_encode($canonicalIds));
 
         return DB::transaction(function () use ($mentee, $slotIds, $idempotencyKey, $fingerprint) {
-            $replay = Booking::query()
-                ->where('mentee_id', $mentee->id)
-                ->where('idempotency_key', $idempotencyKey)
-                ->with('slot')
-                ->orderBy('id')
-                ->get();
-
-            if ($replay->isNotEmpty()) {
-                if ($replay->first()->payload_hash !== $fingerprint) {
-                    $this->conflict('This Idempotency-Key was already used for a different request.');
-                }
-
+            $replay = $this->findReplay($mentee, $idempotencyKey, $fingerprint);
+            if ($replay !== null) {
                 return $replay;
             }
 
@@ -107,6 +113,14 @@ class BookingService
                 ->update(['status' => SlotStatus::Booked->value]);
 
             if ($updated !== count($slotIds)) {
+                // A concurrent request with the same key may have booked these slots
+                // between our replay check and the guarded update: that is a replay
+                // of an in-flight retry, not a conflict.
+                $replay = $this->findReplay($mentee, $idempotencyKey, $fingerprint);
+                if ($replay !== null) {
+                    return $replay;
+                }
+
                 $this->conflict('One of these slots is no longer available.');
             }
 
@@ -130,6 +144,37 @@ class BookingService
 
             return $bookings->load(['slot', 'mentee.profile', 'mentor']);
         });
+    }
+
+    /**
+     * The bookings already made under this mentee + key, or null. A key reused for a
+     * different request, or whose booking was cancelled, is a 409.
+     *
+     * @return Collection<int, Booking>|null
+     */
+    private function findReplay(User $mentee, string $idempotencyKey, string $fingerprint): ?Collection
+    {
+        $replay = Booking::query()
+            ->where('mentee_id', $mentee->id)
+            ->where('idempotency_key', $idempotencyKey)
+            ->with('slot')
+            ->orderBy('id')
+            ->get();
+
+        if ($replay->isEmpty()) {
+            return null;
+        }
+
+        if ($replay->first()->payload_hash !== $fingerprint) {
+            $this->conflict('This Idempotency-Key was already used for a different request.');
+        }
+
+        // A replay returns the original result only while it is still valid.
+        if ($replay->contains(fn (Booking $b) => $b->isCancelled())) {
+            $this->conflict('This Idempotency-Key belongs to a booking that was cancelled. Use a new Idempotency-Key to book again.');
+        }
+
+        return $replay->load(['mentee.profile', 'mentor']);
     }
 
     /**

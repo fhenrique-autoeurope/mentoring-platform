@@ -4,7 +4,6 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { beforeEach, describe, expect, it } from 'vitest'
 import HomeView from './HomeView.vue'
 import NotFoundView from './NotFoundView.vue'
-import PlaceholderView from './PlaceholderView.vue'
 import { useAuthStore } from '../stores/auth'
 
 function makeRouter(routes) {
@@ -38,23 +37,6 @@ describe('NotFoundView', () => {
     const link = wrapper.find('a.btn')
     expect(link.text()).toBe('Go to home')
     expect(link.attributes('href')).toBe('/')
-  })
-})
-
-describe('PlaceholderView', () => {
-  it('shows the route title and the Trello card that builds the screen', async () => {
-    const routes = [
-      {
-        path: '/search',
-        name: 'search',
-        component: PlaceholderView,
-        meta: { title: 'Find mentors', card: '11' },
-      },
-    ]
-    const { wrapper } = await mountWith(PlaceholderView, { routes, path: '/search' })
-    expect(wrapper.find('h1').text()).toBe('Find mentors')
-    expect(wrapper.text()).toContain('This screen is not built yet (Trello card 11).')
-    expect(wrapper.find('a').attributes('href')).toBe('/')
   })
 })
 

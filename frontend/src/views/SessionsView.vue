@@ -9,6 +9,7 @@ import LocalDateTime from '../components/LocalDateTime.vue'
 import { CANCELLATION_RULES } from '../config/cancellationRules'
 import { formatMinutes } from '../config/slotRules'
 import { useAsync } from '../composables/useAsync'
+import { useDateTime } from '../composables/useDateTime'
 import { useAuthStore } from '../stores/auth'
 import { bookingTotalCents } from '../utils/booking'
 import { timeZoneLabel } from '../utils/datetime'
@@ -19,6 +20,7 @@ import { cancellationState, isInProgress, otherParticipant, splitSessions } from
 // mentor: GET /api/me/bookings). Both sides see the same session; a change by
 // the other person shows up the next time this page loads (no notifications).
 const auth = useAuthStore()
+const dt = useDateTime()
 
 const now = ref(Date.now())
 const { data: bookings, loading, error, run } = useAsync(async () => {
@@ -63,6 +65,11 @@ function priceText(booking) {
   return cents === 0 ? 'Free' : formatPrice(cents, booking.currency)
 }
 
+/** Plain-text time of a session, for names read by screen readers. */
+function whenText(booking) {
+  return dt.formatRange(booking.starts_at, booking.ends_at)
+}
+
 function who(booking) {
   return otherParticipant(booking, auth.role)
 }
@@ -77,27 +84,52 @@ const cancellingId = ref(null)
 const cancelError = ref('')
 const result = ref('')
 const panels = ref({})
+const cancelButtons = ref({})
+const resultEl = ref(null)
+const errorEl = ref(null)
+// True when the message was reached by moving keyboard focus to it. Such a
+// message is read once, on focus; a live-region role on top would read it
+// twice. A message nobody moved focus to keeps its role so it is announced.
+const messageFocused = ref(false)
+
+// After the explanation closes or a result is shown, put keyboard focus
+// somewhere useful: the cancelled action's button, or the message itself.
+async function focusMessage() {
+  messageFocused.value = true
+  await nextTick()
+  ;(resultEl.value ?? errorEl.value)?.focus()
+}
 
 // If the cutoff passes while the explanation is open, close it and say why.
 watch(now, () => {
   const open = (bookings.value ?? []).find((b) => b.id === confirmingId.value)
   if (open && !cancellationState(open, now.value).allowed) {
+    // Keyboard focus is only moved when it is inside the panel that is about to
+    // disappear (it would be lost); otherwise the page does not move it unprompted
+    // and the message is announced through its live-region role.
+    const focusWasInside = Boolean(panels.value[open.id]?.contains(document.activeElement))
     confirmingId.value = null
     result.value = ''
+    messageFocused.value = false
     cancelError.value = `This session now starts in less than ${cutoffText.value}, so it can no longer be cancelled here.`
+    if (focusWasInside) focusMessage()
   }
 })
 
 async function askCancel(booking) {
   cancelError.value = ''
   result.value = ''
+  messageFocused.value = false
   confirmingId.value = booking.id
   await nextTick()
   panels.value[booking.id]?.focus()
 }
 
-function keepSession() {
+async function keepSession() {
+  const id = confirmingId.value
   confirmingId.value = null
+  await nextTick()
+  cancelButtons.value[id]?.focus()
 }
 
 async function confirmCancel(booking) {
@@ -113,6 +145,7 @@ async function confirmCancel(booking) {
     cancellingId.value = null
     confirmingId.value = null
     await run()
+    await focusMessage()
   }
 }
 </script>
@@ -125,8 +158,24 @@ async function confirmCancel(booking) {
       show here the next time you open this page.
     </p>
 
-    <p v-if="result" class="alert alert--success" role="status">{{ result }}</p>
-    <p v-if="cancelError" class="alert alert--error" role="alert">{{ cancelError }}</p>
+    <p
+      v-if="result"
+      ref="resultEl"
+      class="alert alert--success"
+      :role="messageFocused ? undefined : 'status'"
+      tabindex="-1"
+    >
+      {{ result }}
+    </p>
+    <p
+      v-if="cancelError"
+      ref="errorEl"
+      class="alert alert--error"
+      :role="messageFocused ? undefined : 'alert'"
+      tabindex="-1"
+    >
+      {{ cancelError }}
+    </p>
 
     <div v-if="error && bookings" class="alert alert--warning stack" role="alert">
       <p>We could not refresh your sessions, so the list below may be out of date.</p>
@@ -181,8 +230,13 @@ async function confirmCancel(booking) {
 
               <template v-if="cancelInfo(booking).allowed">
                 <p v-if="confirmingId !== booking.id">
-                  <button type="button" class="btn" @click="askCancel(booking)">
-                    Cancel session<span class="visually-hidden"> with {{ who(booking)?.name }}</span>
+                  <button
+                    :ref="(el) => (cancelButtons[booking.id] = el)"
+                    type="button"
+                    class="btn"
+                    @click="askCancel(booking)"
+                  >
+                    Cancel session<span class="visually-hidden"> with {{ who(booking)?.name }}, {{ whenText(booking) }}</span>
                   </button>
                   <span class="muted">
                     You can cancel until <LocalDateTime :value="cancelInfo(booking).deadline" />.
@@ -197,7 +251,7 @@ async function confirmCancel(booking) {
                   :aria-labelledby="`cancel-title-${booking.id}`"
                 >
                   <p :id="`cancel-title-${booking.id}`" class="state__title">
-                    Cancel this session with {{ who(booking)?.name }}?
+                    Cancel this session with {{ who(booking)?.name }} on {{ whenText(booking) }}?
                   </p>
                   <p>
                     The session is cancelled for both of you and the time becomes free again for other mentees.

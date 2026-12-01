@@ -8,8 +8,10 @@ use App\Models\AvailabilitySlot;
 use App\Models\Booking;
 use App\Models\User;
 use App\Services\BookingService;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -329,6 +331,108 @@ class BookingTest extends TestCase
             ->assertJsonPath('message', 'This Idempotency-Key was already used for a different request.');
 
         $this->assertDatabaseCount('bookings', 1);
+    }
+
+    public function test_duplicate_slot_ids_return_422_and_book_nothing(): void
+    {
+        $slot = $this->slot($this->mentor(), '2026-12-08 10:00');
+
+        $this->book(User::factory()->mentee()->create(), [$slot->id, $slot->id])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('slot_ids.0');
+
+        $this->assertDatabaseCount('bookings', 0);
+        $this->assertDatabaseHas('availability_slots', ['id' => $slot->id, 'status' => SlotStatus::Open->value]);
+    }
+
+    public function test_replaying_a_key_after_the_booking_was_cancelled_returns_409_not_a_new_201(): void
+    {
+        $slot = $this->slot($this->mentor(), '2026-12-20 10:00');
+        $mentee = User::factory()->mentee()->create();
+
+        $this->book($mentee, [$slot->id], 'cancelled-key')->assertCreated();
+        $id = Booking::query()->firstOrFail()->id;
+        $this->actingAs($mentee)->deleteJson("/api/bookings/{$id}")->assertNoContent();
+
+        $this->book($mentee, [$slot->id], 'cancelled-key')
+            ->assertStatus(409)
+            ->assertJsonPath('message', 'This Idempotency-Key belongs to a booking that was cancelled. Use a new Idempotency-Key to book again.');
+
+        // A new key books the reopened slot.
+        $this->book($mentee, [$slot->id], 'fresh-key')->assertCreated();
+    }
+
+    public function test_the_same_key_cannot_hold_two_bookings_for_one_slot(): void
+    {
+        $booking = Booking::factory()->create(['idempotency_key' => 'dup', 'mentee_id' => User::factory()->mentee()->create()->id]);
+
+        $this->expectException(UniqueConstraintViolationException::class);
+        Booking::factory()->create([
+            'slot_id' => $booking->slot_id,
+            'mentee_id' => $booking->mentee_id,
+            'idempotency_key' => 'dup',
+        ]);
+    }
+
+    public function test_a_concurrent_same_key_insert_returns_the_original_booking(): void
+    {
+        $slot = $this->slot($this->mentor(), '2026-12-08 10:00');
+        $mentee = User::factory()->mentee()->create();
+
+        // Simulate the race: another request commits its booking for this key right
+        // after our replay check found nothing (the unique index then rejects ours).
+        $raced = false;
+        Booking::creating(function (Booking $booking) use (&$raced, $slot) {
+            if (! $raced) {
+                $raced = true;
+                DB::table('bookings')->insert([
+                    'slot_id' => $slot->id, 'mentee_id' => $booking->mentee_id, 'mentor_id' => $booking->mentor_id,
+                    'starts_at' => $booking->starts_at, 'ends_at' => $booking->ends_at,
+                    'price_cents' => 4500, 'hourly_price_cents' => 4500, 'total_price_cents' => 4500, 'currency' => 'EUR',
+                    'idempotency_key' => $booking->idempotency_key, 'payload_hash' => $booking->payload_hash,
+                    'status' => 'confirmed', 'created_at' => now(), 'updated_at' => now(),
+                ]);
+            }
+        });
+
+        $this->book($mentee, [$slot->id], 'race')->assertCreated()->assertJsonCount(1, 'data');
+        $this->assertDatabaseCount('bookings', 1);
+    }
+
+    public function test_an_in_flight_retry_with_the_same_key_gets_the_original_booking_not_409(): void
+    {
+        $slot = $this->slot($this->mentor(), '2026-12-08 10:00');
+        $mentee = User::factory()->mentee()->create();
+        $payloadHash = hash('sha256', json_encode([$slot->id]));
+
+        // Real path: the replay check finds nothing, then a parallel request with the
+        // same key books the slot before our guarded update runs (0 rows updated).
+        $raced = false;
+        AvailabilitySlot::retrieved(function (AvailabilitySlot $s) use (&$raced, $mentee, $payloadHash) {
+            if ($raced) {
+                return;
+            }
+            $raced = true;
+            DB::table('availability_slots')->where('id', $s->id)->update(['status' => SlotStatus::Booked->value]);
+            DB::table('bookings')->insert([
+                'slot_id' => $s->id, 'mentee_id' => $mentee->id, 'mentor_id' => $s->mentor_id,
+                'starts_at' => $s->starts_at, 'ends_at' => $s->ends_at,
+                'price_cents' => 4500, 'hourly_price_cents' => 4500, 'total_price_cents' => 4500, 'currency' => 'EUR',
+                'idempotency_key' => 'inflight', 'payload_hash' => $payloadHash,
+                'status' => 'confirmed', 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        });
+
+        $this->book($mentee, [$slot->id], 'inflight')->assertCreated()->assertJsonCount(1, 'data');
+        $this->assertDatabaseCount('bookings', 1);
+    }
+
+    public function test_a_different_user_hitting_the_lost_race_still_gets_409(): void
+    {
+        $slot = $this->slot($this->mentor(), '2026-12-08 10:00');
+        $this->book(User::factory()->mentee()->create(), [$slot->id], 'winner')->assertCreated();
+
+        $this->book(User::factory()->mentee()->create(), [$slot->id], 'winner')->assertStatus(409);
     }
 
     public function test_a_free_mentor_can_be_booked(): void

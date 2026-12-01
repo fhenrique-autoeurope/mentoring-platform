@@ -116,21 +116,27 @@ function review() {
       <p v-if="canBook" id="slot-help" class="muted">
         Tick a time to book it. You can tick several times that follow each other, up to 3 hours.
       </p>
-      <ul class="slot-list" :aria-describedby="canBook ? 'slot-help' : undefined">
-        <li v-for="slot in slots" :key="slot.id">
-          <label v-if="canBook" class="checkbox slot-choice">
-            <input v-model="selected" type="checkbox" :value="slot.id" />
-            <span>
+      <div
+        :role="canBook ? 'group' : undefined"
+        :aria-label="canBook ? 'Times you can book' : undefined"
+        :aria-describedby="canBook ? 'slot-help' : undefined"
+      >
+        <ul class="slot-list">
+          <li v-for="slot in slots" :key="slot.id">
+            <label v-if="canBook" class="checkbox slot-choice">
+              <input v-model="selected" type="checkbox" :value="slot.id" />
+              <span>
+                <LocalDateTime :value="slot.starts_at" :end="slot.ends_at" />
+                <span class="muted"> · {{ formatMinutes(slot.duration_minutes) }}</span>
+              </span>
+            </label>
+            <template v-else>
               <LocalDateTime :value="slot.starts_at" :end="slot.ends_at" />
-              <span class="muted"> · {{ formatMinutes(slot.duration_minutes) }}</span>
-            </span>
-          </label>
-          <template v-else>
-            <LocalDateTime :value="slot.starts_at" :end="slot.ends_at" />
-            <span v-if="slot.duration_minutes" class="muted"> · {{ formatMinutes(slot.duration_minutes) }}</span>
-          </template>
-        </li>
-      </ul>
+              <span v-if="slot.duration_minutes" class="muted"> · {{ formatMinutes(slot.duration_minutes) }}</span>
+            </template>
+          </li>
+        </ul>
+      </div>
 
       <ErrorState v-if="moreError" title="We could not load more times" :error="moreError" @retry="loadMore" />
       <p v-if="hasMore">
@@ -139,13 +145,15 @@ function review() {
         </button>
       </p>
 
-      <div v-if="canBook" class="booking-bar stack" aria-live="polite">
-        <p v-if="!selected.length" class="muted">Nothing chosen yet.</p>
-        <p v-else-if="!check.ok" class="alert alert--warning">{{ check.message }}</p>
-        <p v-else>
-          <strong>{{ formatMinutes(check.totalMinutes) }}</strong>
-          <template v-if="priceText"> · <strong>{{ priceText }}</strong></template>
-        </p>
+      <div v-if="canBook" class="booking-bar stack">
+        <div aria-live="polite">
+          <p v-if="!selected.length" class="muted">Nothing chosen yet.</p>
+          <p v-else-if="!check.ok" class="alert alert--warning">{{ check.message }}</p>
+          <p v-else>
+            <strong>{{ formatMinutes(check.totalMinutes) }}</strong>
+            <template v-if="priceText"> · <strong>{{ priceText }}</strong></template>
+          </p>
+        </div>
         <p>
           <button type="button" class="btn btn--primary" :disabled="!check.ok" @click="review">
             Review booking

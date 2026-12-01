@@ -3,16 +3,36 @@ updates:
   - package-ecosystem: composer
     directory: /backend
     schedule: { interval: weekly }
+    commit-message: { prefix: "chore(deps)" }
+    groups:
+      # One PR per week for non-breaking updates; major bumps stay separate.
+      # Note: semver treats 0.x minors as potentially breaking; CI catches it,
+      # and a misbehaving package can be split out into its own group/ignore.
+      composer-minor-patch:
+        update-types: [minor, patch]
+
   - package-ecosystem: npm
     directory: /frontend
     schedule: { interval: weekly }
+    commit-message: { prefix: "chore(deps)" }
     groups:
       # vitest and its @vitest/* packages pin each other's exact version as a
-      # peer dependency, so they must be bumped in one PR.
+      # peer dependency, so they must be bumped in one PR. Keep this group
+      # first: a dependency goes to the first group that matches it.
       vitest:
         patterns:
           - "vitest"
           - "@vitest/*"
+      npm-minor-patch:
+        update-types: [minor, patch]
+
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
+    commit-message: { prefix: "chore(ci)" }
+    groups:
+      # Actions are SHA-pinned and a major bump can change inputs, so majors
+      # stay separate PRs here too.
+      github-actions:
+        patterns: ["*"]
+        update-types: [minor, patch]

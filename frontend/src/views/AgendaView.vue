@@ -41,11 +41,19 @@ const deleting = ref(false)
 /** False when the mentor has no upcoming slots at all (first-run empty state). */
 const hasAny = ref(true)
 
+// Which week (and zone) the slots on screen belong to. While another week is
+// loading, the old slots are not shown under the new dates: a loading state is.
+const loadedFor = ref('')
+const viewKey = computed(() => `${weekStart.value}|${zone.value}`)
+const showingOtherWeek = computed(() => loadedFor.value !== viewKey.value)
+
 const { data: slots, loading, error, run: load } = useAsync(
   async () => {
+    const key = viewKey.value
     const range = weekWindow(weekStart.value, zone.value)
     const [week, anyUpcoming] = await Promise.all([listMySlots(range), hasUpcomingSlots()])
     hasAny.value = anyUpcoming || week.length > 0
+    if (key === viewKey.value) loadedFor.value = key
     return week
   },
   { immediate: false, initialData: [] },
@@ -187,7 +195,7 @@ const STATE_LABEL = { open: 'Open', booked: 'Booked', past: 'Started' }
       </button>
     </nav>
 
-    <LoadingState v-if="loading && !(slots && slots.length)" label="Loading your agenda…" />
+    <LoadingState v-if="loading && (showingOtherWeek || !(slots && slots.length))" label="Loading your agenda…" />
     <ErrorState v-else-if="error" title="We could not load your agenda" :error="error" @retry="load" />
 
     <template v-else>

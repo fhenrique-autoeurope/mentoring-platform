@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import { api, unwrap } from '../api/client'
-import { hasUpcomingSlots } from '../api/slots'
+import { hasOpenFutureSlots } from '../api/slots'
 import ErrorState from '../components/ErrorState.vue'
 import LoadingState from '../components/LoadingState.vue'
 import { useAsync } from '../composables/useAsync'
@@ -17,7 +17,7 @@ const auth = useAuthStore()
 const { data: state, loading, error, run } = useAsync(async () => {
   const [profile, hasSlots] = await Promise.all([
     api.get('/api/profile').then(unwrap),
-    auth.isMentor ? hasUpcomingSlots() : Promise.resolve(false),
+    auth.isMentor ? hasOpenFutureSlots() : Promise.resolve(false),
   ])
   return { missing: profile?.missing_fields ?? [], hasSlots }
 })
@@ -50,7 +50,7 @@ const profileLink = computed(() => ({ name: 'profile-public', params: { id: auth
     </template>
 
     <template v-else-if="checklist">
-      <div class="card stack" aria-labelledby="progress-title">
+      <section class="card stack" aria-labelledby="progress-title">
         <h2 id="progress-title">Your progress</h2>
         <p>
           <progress
@@ -64,7 +64,7 @@ const profileLink = computed(() => ({ name: 'profile-public', params: { id: auth
           <strong>{{ checklist.done }} of {{ checklist.total }}</strong>
           {{ checklist.total === 1 ? 'step' : 'steps' }} done
         </p>
-      </div>
+      </section>
 
       <div v-if="checklist.complete" class="alert alert--success stack" role="status">
         <p class="state__title">You are all set up.</p>

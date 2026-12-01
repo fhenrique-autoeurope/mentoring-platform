@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Api\Availability;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Availability\ListSlotsRequest;
-use App\Http\Resources\SlotResource;
+use App\Http\Resources\PublicSlotResource;
 use App\Models\AvailabilitySlot;
 use App\Models\User;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -37,6 +37,6 @@ class MentorSlotsController extends Controller
         $mentor->loadMissing('profile');
         $slots->getCollection()->each(fn (AvailabilitySlot $slot) => $slot->setRelation('mentor', $mentor));
 
-        return SlotResource::collection($slots);
+        return PublicSlotResource::collection($slots);
     }
 }

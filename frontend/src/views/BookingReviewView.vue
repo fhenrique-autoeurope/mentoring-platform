@@ -38,6 +38,7 @@ const selection = ref(null)
 const submitting = ref(false)
 const submitError = ref(null)
 const confirmation = ref(null)
+const errorBox = ref(null)
 const bookings = ref(null)
 // One key per set of slots, kept in sessionStorage: if a confirm times out and
 // the mentee comes back, the API returns the original bookings instead of
@@ -143,10 +144,13 @@ async function confirm() {
       submitError.value = new Error(
         'An earlier booking of these times was cancelled, so nothing is booked yet. Confirm again to book them now.',
       )
+      await nextTick()
+      errorBox.value?.focus()
       return
     }
     bookings.value = result
-    // Move focus to the confirmation so screen readers announce it.
+    // Move focus to the confirmation so screen readers announce it (once: it has no
+    // live-region role of its own, which would read it a second time).
     await nextTick()
     confirmation.value?.focus()
   } catch (err) {
@@ -157,6 +161,9 @@ async function confirm() {
       return
     }
     submitError.value = err
+    // The button was disabled while sending, so focus would be lost: bring it to the message.
+    await nextTick()
+    errorBox.value?.focus()
   } finally {
     submitting.value = false
   }
@@ -177,7 +184,7 @@ watch(() => [route.params.id, route.query.slots], load, { immediate: true })
 
     <template v-else-if="bookings">
       <h1>Your session is booked</h1>
-      <div ref="confirmation" class="alert alert--success" role="status" tabindex="-1">
+      <div ref="confirmation" class="alert alert--success" tabindex="-1">
         <p class="state__title">Booking confirmed with {{ profile.name }}.</p>
         <p v-if="bookedTotal">Price: {{ bookedTotal }}. No payment is taken in the app.</p>
       </div>
@@ -209,7 +216,7 @@ watch(() => [route.params.id, route.query.slots], load, { immediate: true })
       <h1>Review your booking</h1>
       <p class="lead">Check the details, then confirm. Nothing is booked until you confirm.</p>
 
-      <p v-if="submitError" class="alert alert--error" role="alert">{{ submitError.message }}</p>
+      <p v-if="submitError" ref="errorBox" class="alert alert--error" tabindex="-1">{{ submitError.message }}</p>
 
       <section class="card stack" aria-labelledby="review-title">
         <h2 id="review-title">Session details</h2>

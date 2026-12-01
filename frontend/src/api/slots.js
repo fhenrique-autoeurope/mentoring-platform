@@ -27,6 +27,18 @@ export async function hasUpcomingSlots({ signal } = {}) {
   return (body?.meta?.total ?? body?.data?.length ?? 0) > 0
 }
 
+/**
+ * True when the mentor has at least one OPEN slot that has not started yet
+ * (booked slots and slots in the past do not count as "published").
+ */
+export async function hasOpenFutureSlots({ signal } = {}) {
+  const body = await api.get('/api/me/slots', {
+    query: { status: 'open', from: new Date().toISOString(), per_page: 1 },
+    signal,
+  })
+  return (body?.meta?.total ?? body?.data?.length ?? 0) > 0
+}
+
 export async function createSlot({ starts_at, ends_at }) {
   return unwrap(await api.post('/api/me/slots', { starts_at, ends_at }))
 }

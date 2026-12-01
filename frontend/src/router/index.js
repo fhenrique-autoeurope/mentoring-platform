@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { createAuthGuard } from './guards'
+import { installNavigationErrors } from './navigationError'
 import HomeView from '../views/HomeView.vue'
 
 export const APP_NAME = 'Mentoring'
@@ -78,6 +79,7 @@ export function createAppRouter(history = createWebHistory()) {
     },
   })
   router.beforeEach(createAuthGuard(() => useAuthStore()))
+  installNavigationErrors(router)
   router.afterEach((to) => {
     if (typeof document !== 'undefined') {
       document.title = to.meta.title ? `${to.meta.title} · ${APP_NAME}` : APP_NAME

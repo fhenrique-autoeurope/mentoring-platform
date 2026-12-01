@@ -182,7 +182,7 @@ Public profile (no `missing_fields`, no email).
 - Mentee profiles: signed-in users only. Signed-out visitors get `404 {"message": "Profile not found."}`, exactly like an unknown id, so ids cannot be probed.
 - Read-only: never creates data.
 - Rate limit: 60 requests per IP per minute → `429`.
-- Mentor profiles also include `upcoming_slots`: the next 10 open slots (see Availability), `[]` if none.
+- Mentor profiles also include `upcoming_slots`: the next 10 open slots (see Availability), `[]` if none. Like all public slots they carry `total_price_cents` and `currency`.
 
 ## Availability slots (card 04)
 
@@ -360,7 +360,7 @@ Content-Type: application/json
 { "slot_ids": [8, 9] }
 ```
 
-`Idempotency-Key` is **required** (1–255 characters). `slot_ids` is a non-empty list of distinct slot ids. The write is atomic: either every slot is booked or none is. Replaying the same key returns the original bookings (`201`) instead of booking twice; reusing a key with different slots returns `409`.
+`Idempotency-Key` is **required** (1–255 characters). `slot_ids` is a non-empty list of distinct slot ids. The write is atomic: either every slot is booked or none is. Replaying the same key returns the original bookings (`201`) instead of booking twice; reusing a key with different slots returns `409`. If the original booking was **cancelled**, replaying its key returns `409` ("use a new Idempotency-Key to book again") instead of a new `201`. Two concurrent requests with the same key create one booking; the second returns the original. Duplicate ids in `slot_ids` are a `422` (error on `slot_ids.N`).
 
 → `201 {"data": [Booking, ...]}`. Errors:
 

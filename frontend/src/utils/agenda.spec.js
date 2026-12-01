@@ -108,6 +108,23 @@ describe('slot form', () => {
     expect(validateSlotForm({ ...base, end: '10:00' }, { timeZone: zone, now: NOW }).errors.end).toMatch(/after the start/)
   })
 
+  it('gives a date error, not the DST message, for a date that does not exist', () => {
+    for (const date of ['2026-02-30', '2026-13-01', '2026-04-31', '2027-02-29']) {
+      const { errors, payload } = validateSlotForm({ ...base, date }, { timeZone: zone, now: NOW })
+      expect(payload).toBeNull()
+      expect(errors.date).toBe('That date does not exist. Choose a valid date.')
+      expect(errors.start).toBeUndefined()
+      expect(errors.end).toBeUndefined()
+    }
+    // A real date is fine (the only message is the 365 day limit), and a real DST gap still gets the DST message.
+    expect(validateSlotForm({ ...base, date: '2026-12-31' }, { timeZone: zone, now: NOW }).errors.date).toBeUndefined()
+    const leap = new Date('2028-02-01T12:00:00Z')
+    expect(validateSlotForm({ ...base, date: '2028-02-29' }, { timeZone: zone, now: leap }).errors.date).toBeUndefined()
+    expect(
+      validateSlotForm({ date: '2027-03-28', start: '01:30', end: '02:30', nextDay: false }, { timeZone: 'Europe/Lisbon', now: NOW }).errors.start,
+    ).toMatch(/clocks go forward/)
+  })
+
   it('explains a time skipped by the DST jump instead of "end before start"', () => {
     // Lisbon 2027-03-28 01:30 does not exist (01:00 -> 02:00).
     const form = { date: '2027-03-28', start: '01:30', end: '03:00', nextDay: false }
