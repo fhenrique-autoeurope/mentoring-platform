@@ -141,7 +141,8 @@ describe('my sessions (mentee)', () => {
 
     await button(wrapper, 'Cancel session').trigger('click')
     const panel = await until(wrapper, '[role="group"]')
-    expect(panel.text()).toContain('Cancel this session with Ana Mentor?')
+    expect(panel.text()).toContain('Cancel this session with Ana Mentor on')
+    expect(panel.text()).toMatch(/10:00|10:00\s?PM|22:00/)
     expect(panel.text()).toContain('becomes free again')
     expect(panel.text()).toContain('up to 24 hours before')
     expect(panel.text()).toContain('no message is sent')
@@ -155,6 +156,58 @@ describe('my sessions (mentee)', () => {
     // The list was refreshed: the session moved to past, as cancelled.
     const pastItems = wrapper.get('ul[aria-label="Past and cancelled sessions"]').findAll('li.session')
     expect(pastItems.some((li) => li.find('.badge').text() === 'Cancelled')).toBe(true)
+  })
+
+  it('gives each Cancel button its own name (mentor and time), so several sessions can be told apart', async () => {
+    vi.stubGlobal('fetch', routes({ 'GET /api/bookings': () => list([upcoming, { ...upcoming, id: 14, starts_at: '2026-12-11T13:00:00Z', ends_at: '2026-12-11T14:00:00Z' }]) }))
+    ;({ wrapper } = await mountAt('/sessions'))
+    await until(wrapper, 'ul[aria-label="Upcoming sessions"]')
+    const names = wrapper
+      .findAll('button')
+      .filter((b) => b.text().startsWith('Cancel session'))
+      .map((b) => b.text().replace(/\s+/g, ' '))
+    expect(names).toHaveLength(2)
+    expect(new Set(names).size).toBe(2)
+    expect(names[0]).toContain('Ana Mentor')
+    expect(names[0]).toMatch(/Dec 10|10 Dec/)
+  })
+
+  it('returns keyboard focus to the Cancel button after "Keep the session"', async () => {
+    vi.stubGlobal('fetch', routes({ 'GET /api/bookings': () => list([upcoming]) }))
+    ;({ wrapper } = await mountAt('/sessions'))
+    await until(wrapper, 'ul[aria-label="Upcoming sessions"]')
+    await button(wrapper, 'Cancel session').trigger('click')
+    await until(wrapper, '[role="group"]')
+    await button(wrapper, 'Keep the session').trigger('click')
+    await flushPromises()
+    expect(document.activeElement).toBe(button(wrapper, 'Cancel session').element)
+  })
+
+  it('moves focus to the result message after cancelling, and to the error after a refusal', async () => {
+    let refuse = false
+    const fetchMock = routes({
+      'GET /api/bookings': () => list([upcoming]),
+      'DELETE /api/bookings/10': () => (refuse ? json(409, { message: 'Too late to cancel.' }) : json(204)),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    document.cookie = 'XSRF-TOKEN=t'
+    ;({ wrapper } = await mountAt('/sessions'))
+    await until(wrapper, 'ul[aria-label="Upcoming sessions"]')
+    await button(wrapper, 'Cancel session').trigger('click')
+    await until(wrapper, '[role="group"]')
+    await button(wrapper, 'Yes, cancel the session').trigger('click')
+    const ok = await until(wrapper, '.alert--success')
+    await vi.waitFor(() => expect(document.activeElement).toBe(ok.element))
+
+    wrapper.unmount()
+    refuse = true
+    ;({ wrapper } = await mountAt('/sessions'))
+    await until(wrapper, 'ul[aria-label="Upcoming sessions"]')
+    await button(wrapper, 'Cancel session').trigger('click')
+    await until(wrapper, '[role="group"]')
+    await button(wrapper, 'Yes, cancel the session').trigger('click')
+    const bad = await until(wrapper, '.alert--error')
+    await vi.waitFor(() => expect(document.activeElement).toBe(bad.element))
   })
 
   it('lets the user keep the session without calling the API', async () => {

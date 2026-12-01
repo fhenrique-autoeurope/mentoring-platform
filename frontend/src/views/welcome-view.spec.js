@@ -75,6 +75,10 @@ describe('welcome / first-run checklist', () => {
     expect(steps[2].get('a').attributes('href')).toBe('/agenda')
     expect(wrapper.get('[role="status"]').text()).toContain('0 of 3 steps done')
     expect(wrapper.get('progress').attributes('max')).toBe('3')
+    // The progress card is a named region (a section labelled by its heading), not a bare div.
+    const card = wrapper.get('section[aria-labelledby="progress-title"]')
+    expect(card.element.tagName).toBe('SECTION')
+    expect(wrapper.get('#progress-title').text()).toBe('Your progress')
     expect(wrapper.text()).toContain('Optional, skip if you like: avatar and links can be added later')
     expect(wrapper.find('.alert--success').exists()).toBe(false)
     expect(wrapper.findAll('main a').find((a) => a.text() === 'Skip for now').attributes('href')).toBe('/')

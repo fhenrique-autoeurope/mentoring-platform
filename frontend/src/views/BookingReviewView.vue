@@ -38,6 +38,7 @@ const selection = ref(null)
 const submitting = ref(false)
 const submitError = ref(null)
 const confirmation = ref(null)
+const errorBox = ref(null)
 const bookings = ref(null)
 // One key per set of slots, kept in sessionStorage: if a confirm times out and
 // the mentee comes back, the API returns the original bookings instead of
@@ -143,6 +144,8 @@ async function confirm() {
       submitError.value = new Error(
         'An earlier booking of these times was cancelled, so nothing is booked yet. Confirm again to book them now.',
       )
+      await nextTick()
+      errorBox.value?.focus()
       return
     }
     bookings.value = result
@@ -157,6 +160,9 @@ async function confirm() {
       return
     }
     submitError.value = err
+    // The button was disabled while sending, so focus would be lost: bring it to the message.
+    await nextTick()
+    errorBox.value?.focus()
   } finally {
     submitting.value = false
   }
@@ -209,7 +215,7 @@ watch(() => [route.params.id, route.query.slots], load, { immediate: true })
       <h1>Review your booking</h1>
       <p class="lead">Check the details, then confirm. Nothing is booked until you confirm.</p>
 
-      <p v-if="submitError" class="alert alert--error" role="alert">{{ submitError.message }}</p>
+      <p v-if="submitError" ref="errorBox" class="alert alert--error" role="alert" tabindex="-1">{{ submitError.message }}</p>
 
       <section class="card stack" aria-labelledby="review-title">
         <h2 id="review-title">Session details</h2>
