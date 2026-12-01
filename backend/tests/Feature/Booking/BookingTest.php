@@ -399,6 +399,42 @@ class BookingTest extends TestCase
         $this->assertDatabaseCount('bookings', 1);
     }
 
+    public function test_an_in_flight_retry_with_the_same_key_gets_the_original_booking_not_409(): void
+    {
+        $slot = $this->slot($this->mentor(), '2026-12-08 10:00');
+        $mentee = User::factory()->mentee()->create();
+        $payloadHash = hash('sha256', json_encode([$slot->id]));
+
+        // Real path: the replay check finds nothing, then a parallel request with the
+        // same key books the slot before our guarded update runs (0 rows updated).
+        $raced = false;
+        AvailabilitySlot::retrieved(function (AvailabilitySlot $s) use (&$raced, $mentee, $payloadHash) {
+            if ($raced) {
+                return;
+            }
+            $raced = true;
+            DB::table('availability_slots')->where('id', $s->id)->update(['status' => SlotStatus::Booked->value]);
+            DB::table('bookings')->insert([
+                'slot_id' => $s->id, 'mentee_id' => $mentee->id, 'mentor_id' => $s->mentor_id,
+                'starts_at' => $s->starts_at, 'ends_at' => $s->ends_at,
+                'price_cents' => 4500, 'hourly_price_cents' => 4500, 'total_price_cents' => 4500, 'currency' => 'EUR',
+                'idempotency_key' => 'inflight', 'payload_hash' => $payloadHash,
+                'status' => 'confirmed', 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        });
+
+        $this->book($mentee, [$slot->id], 'inflight')->assertCreated()->assertJsonCount(1, 'data');
+        $this->assertDatabaseCount('bookings', 1);
+    }
+
+    public function test_a_different_user_hitting_the_lost_race_still_gets_409(): void
+    {
+        $slot = $this->slot($this->mentor(), '2026-12-08 10:00');
+        $this->book(User::factory()->mentee()->create(), [$slot->id], 'winner')->assertCreated();
+
+        $this->book(User::factory()->mentee()->create(), [$slot->id], 'winner')->assertStatus(409);
+    }
+
     public function test_a_free_mentor_can_be_booked(): void
     {
         $slot = $this->slot($this->mentor(0), '2026-12-08 10:00');
