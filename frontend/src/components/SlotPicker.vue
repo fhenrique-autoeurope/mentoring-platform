@@ -118,24 +118,24 @@ function review() {
       </p>
       <div
         :role="canBook ? 'group' : undefined"
-        :aria-labelledby="canBook ? 'slots-title' : undefined"
+        :aria-label="canBook ? 'Times you can book' : undefined"
         :aria-describedby="canBook ? 'slot-help' : undefined"
       >
-      <ul class="slot-list">
-        <li v-for="slot in slots" :key="slot.id">
-          <label v-if="canBook" class="checkbox slot-choice">
-            <input v-model="selected" type="checkbox" :value="slot.id" />
-            <span>
+        <ul class="slot-list">
+          <li v-for="slot in slots" :key="slot.id">
+            <label v-if="canBook" class="checkbox slot-choice">
+              <input v-model="selected" type="checkbox" :value="slot.id" />
+              <span>
+                <LocalDateTime :value="slot.starts_at" :end="slot.ends_at" />
+                <span class="muted"> · {{ formatMinutes(slot.duration_minutes) }}</span>
+              </span>
+            </label>
+            <template v-else>
               <LocalDateTime :value="slot.starts_at" :end="slot.ends_at" />
-              <span class="muted"> · {{ formatMinutes(slot.duration_minutes) }}</span>
-            </span>
-          </label>
-          <template v-else>
-            <LocalDateTime :value="slot.starts_at" :end="slot.ends_at" />
-            <span v-if="slot.duration_minutes" class="muted"> · {{ formatMinutes(slot.duration_minutes) }}</span>
-          </template>
-        </li>
-      </ul>
+              <span v-if="slot.duration_minutes" class="muted"> · {{ formatMinutes(slot.duration_minutes) }}</span>
+            </template>
+          </li>
+        </ul>
       </div>
 
       <ErrorState v-if="moreError" title="We could not load more times" :error="moreError" @retry="loadMore" />

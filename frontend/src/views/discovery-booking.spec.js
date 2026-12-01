@@ -255,9 +255,11 @@ describe('choosing slots on a mentor profile', () => {
     vi.stubGlobal('fetch', profileRoutes(mentee))
     ;({ wrapper } = await mountAt('/users/4'))
     await until(wrapper, '.slot-choice')
-    const group = wrapper.get('[role="group"][aria-labelledby="slots-title"]')
+    const group = wrapper.get('[role="group"][aria-label="Times you can book"]')
     expect(group.attributes('aria-describedby')).toBe('slot-help')
     expect(group.findAll('input[type="checkbox"]').length).toBe(3)
+    // Not the same words as the section heading, so readers do not say "Open slots, group".
+    expect(group.attributes('aria-labelledby')).toBeUndefined()
     expect(wrapper.get('#slots-title').text()).toBe('Open slots')
     // The live region wraps only the status text, not the Review button.
     const live = wrapper.get('.booking-bar [aria-live="polite"]')
@@ -395,6 +397,8 @@ describe('booking review and confirmation', () => {
     expect(post[1].headers['Idempotency-Key']).toMatch(/\S{8,}/)
     expect(wrapper.text()).toContain('Your session is booked')
     expect(document.activeElement).toBe(wrapper.get('.alert--success').element)
+    // Focus is how it is announced; a live role as well would read it twice.
+    expect(wrapper.get('.alert--success').attributes('role')).toBeUndefined()
     expect(wrapper.text()).toMatch(/€90\.00|90,00\s?€/)
     const next = wrapper.findAll('a').find((a) => a.text() === 'View my sessions')
     expect(next.attributes('href')).toBe('/sessions')
@@ -463,6 +467,7 @@ describe('booking review and confirmation', () => {
     expect(alert.text()).toContain('Over 3 hours.')
     // The Confirm button was disabled while sending: focus goes to the message, not the page top.
     await vi.waitFor(() => expect(document.activeElement).toBe(alert.element))
+    expect(alert.attributes('role')).toBeUndefined()
     expect(wrapper.find('#review-title').exists()).toBe(true)
     await button(wrapper, 'Confirm booking').trigger('click')
     await until(wrapper, '.alert--success')

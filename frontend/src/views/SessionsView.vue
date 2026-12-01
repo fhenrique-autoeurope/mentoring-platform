@@ -87,10 +87,15 @@ const panels = ref({})
 const cancelButtons = ref({})
 const resultEl = ref(null)
 const errorEl = ref(null)
+// True when the message was reached by moving keyboard focus to it. Such a
+// message is read once, on focus; a live-region role on top would read it
+// twice. A message nobody moved focus to keeps its role so it is announced.
+const messageFocused = ref(false)
 
 // After the explanation closes or a result is shown, put keyboard focus
 // somewhere useful: the cancelled action's button, or the message itself.
 async function focusMessage() {
+  messageFocused.value = true
   await nextTick()
   ;(resultEl.value ?? errorEl.value)?.focus()
 }
@@ -99,16 +104,22 @@ async function focusMessage() {
 watch(now, () => {
   const open = (bookings.value ?? []).find((b) => b.id === confirmingId.value)
   if (open && !cancellationState(open, now.value).allowed) {
+    // Keyboard focus is only moved when it is inside the panel that is about to
+    // disappear (it would be lost); otherwise the page does not move it unprompted
+    // and the message is announced through its live-region role.
+    const focusWasInside = Boolean(panels.value[open.id]?.contains(document.activeElement))
     confirmingId.value = null
     result.value = ''
+    messageFocused.value = false
     cancelError.value = `This session now starts in less than ${cutoffText.value}, so it can no longer be cancelled here.`
-    focusMessage()
+    if (focusWasInside) focusMessage()
   }
 })
 
 async function askCancel(booking) {
   cancelError.value = ''
   result.value = ''
+  messageFocused.value = false
   confirmingId.value = booking.id
   await nextTick()
   panels.value[booking.id]?.focus()
@@ -147,8 +158,24 @@ async function confirmCancel(booking) {
       show here the next time you open this page.
     </p>
 
-    <p v-if="result" ref="resultEl" class="alert alert--success" role="status" tabindex="-1">{{ result }}</p>
-    <p v-if="cancelError" ref="errorEl" class="alert alert--error" role="alert" tabindex="-1">{{ cancelError }}</p>
+    <p
+      v-if="result"
+      ref="resultEl"
+      class="alert alert--success"
+      :role="messageFocused ? undefined : 'status'"
+      tabindex="-1"
+    >
+      {{ result }}
+    </p>
+    <p
+      v-if="cancelError"
+      ref="errorEl"
+      class="alert alert--error"
+      :role="messageFocused ? undefined : 'alert'"
+      tabindex="-1"
+    >
+      {{ cancelError }}
+    </p>
 
     <div v-if="error && bookings" class="alert alert--warning stack" role="alert">
       <p>We could not refresh your sessions, so the list below may be out of date.</p>
