@@ -25,7 +25,10 @@ const { data: profile, loading, error, run } = useAsync(
 watch(
   () => route.params.id,
   (id) => {
-    if (id) run()
+    if (!id) return
+    // A different profile: drop the previous one so it is not shown while this one loads.
+    profile.value = null
+    run()
   },
   { immediate: true },
 )
