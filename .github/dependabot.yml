@@ -6,6 +6,8 @@ updates:
     commit-message: { prefix: "chore(deps)" }
     groups:
       # One PR per week for non-breaking updates; major bumps stay separate.
+      # Note: semver treats 0.x minors as potentially breaking; CI catches it,
+      # and a misbehaving package can be split out into its own group/ignore.
       composer-minor-patch:
         update-types: [minor, patch]
 
@@ -29,5 +31,8 @@ updates:
     schedule: { interval: weekly }
     commit-message: { prefix: "chore(ci)" }
     groups:
+      # Actions are SHA-pinned and a major bump can change inputs, so majors
+      # stay separate PRs here too.
       github-actions:
         patterns: ["*"]
+        update-types: [minor, patch]
