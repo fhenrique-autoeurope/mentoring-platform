@@ -92,22 +92,22 @@ class BookingTest extends TestCase
     }
 
     /** @return array<string, array{int, int, int}> minutes, hourly cents, expected total cents */
-    public static function proRataCases(): array
+    public static function flatPriceCases(): array
     {
         return [
-            '15 min' => [15, 4500, 1125],
-            '30 min' => [30, 4500, 2250],
+            '15 min' => [15, 4500, 4500],
+            '30 min' => [30, 4500, 4500],
             '60 min' => [60, 4500, 4500],
-            '90 min' => [90, 4500, 6750],
-            '45 min at 33.33/h rounds half up to 25.00' => [45, 3333, 2500],
-            '20 min at 10.01/h rounds down' => [20, 1001, 334],
-            '15 min at 0.10/h rounds half up' => [15, 10, 3],
+            '90 min' => [90, 4500, 4500],
+            '45 min at 33.33/h' => [45, 3333, 3333],
+            '20 min at 10.01/h' => [20, 1001, 1001],
+            '15 min at 0.10/h' => [15, 10, 10],
             'free mentor' => [60, 0, 0],
         ];
     }
 
-    #[DataProvider('proRataCases')]
-    public function test_total_price_is_pro_rata_in_integer_cents(int $minutes, int $hourly, int $total): void
+    #[DataProvider('flatPriceCases')]
+    public function test_total_price_is_flat_per_slot(int $minutes, int $hourly, int $total): void
     {
         $mentor = $this->mentor($hourly);
         $mentee = User::factory()->mentee()->create();
@@ -141,7 +141,7 @@ class BookingTest extends TestCase
 
         $this->book($mentee, [$first->id, $second->id])
             ->assertCreated()
-            ->assertJsonPath('data.*.total_price_cents', [2500, 2500]);
+            ->assertJsonPath('data.*.total_price_cents', [3333, 3333]);
     }
 
     public function test_snapshots_do_not_change_when_the_mentor_changes_the_price_or_currency_config(): void
@@ -157,7 +157,7 @@ class BookingTest extends TestCase
         $this->actingAs($mentee)->getJson('/api/bookings')
             ->assertOk()
             ->assertJsonPath('data.0.hourly_price_cents', 4500)
-            ->assertJsonPath('data.0.total_price_cents', 2250)
+            ->assertJsonPath('data.0.total_price_cents', 4500)
             ->assertJsonPath('data.0.currency', 'EUR');
     }
 

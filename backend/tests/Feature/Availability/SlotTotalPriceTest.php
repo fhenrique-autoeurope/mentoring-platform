@@ -36,11 +36,11 @@ class SlotTotalPriceTest extends TestCase
     public static function cases(): array
     {
         return [
-            '15 min' => [15, 4500, 1125],
-            '30 min' => [30, 4500, 2250],
+            '15 min' => [15, 4500, 4500],
+            '30 min' => [30, 4500, 4500],
             '60 min' => [60, 4500, 4500],
-            '90 min' => [90, 4500, 6750],
-            '45 min at 33.33/h rounds half up to 25.00' => [45, 3333, 2500],
+            '90 min' => [90, 4500, 4500],
+            '45 min at 33.33/h' => [45, 3333, 3333],
             'free mentor' => [60, 0, 0],
         ];
     }
@@ -105,7 +105,7 @@ class SlotTotalPriceTest extends TestCase
 
         $data = (new PublicSlotResource($slot))->toArray(request());
 
-        $this->assertSame(2500, $data['total_price_cents']);
+        $this->assertSame(3333, $data['total_price_cents']);
     }
 
     public function test_profile_resource_does_not_mutate_the_user_relations(): void
