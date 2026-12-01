@@ -251,6 +251,27 @@ describe('choosing slots on a mentor profile', () => {
     await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/users/4/book?slots=1,2'))
   })
 
+  it('names the group of time checkboxes and keeps the live region to the status text', async () => {
+    vi.stubGlobal('fetch', profileRoutes(mentee))
+    ;({ wrapper } = await mountAt('/users/4'))
+    await until(wrapper, '.slot-choice')
+    const group = wrapper.get('[role="group"][aria-labelledby="slots-title"]')
+    expect(group.attributes('aria-describedby')).toBe('slot-help')
+    expect(group.findAll('input[type="checkbox"]').length).toBe(3)
+    expect(wrapper.get('#slots-title').text()).toBe('Open slots')
+    // The live region wraps only the status text, not the Review button.
+    const live = wrapper.get('.booking-bar [aria-live="polite"]')
+    expect(live.find('button').exists()).toBe(false)
+    expect(wrapper.get('.booking-bar').find('button').exists()).toBe(true)
+  })
+
+  it('does not make the list of times a group for guests and mentors', async () => {
+    vi.stubGlobal('fetch', profileRoutes(null))
+    ;({ wrapper } = await mountAt('/users/4'))
+    await until(wrapper, '.slot-list')
+    expect(wrapper.find('[role="group"]').exists()).toBe(false)
+  })
+
   it('blocks slots with a gap and explains why', async () => {
     vi.stubGlobal('fetch', profileRoutes(mentee))
     ;({ wrapper } = await mountAt('/users/4'))
@@ -440,6 +461,8 @@ describe('booking review and confirmation', () => {
     await button(wrapper, 'Confirm booking').trigger('click')
     const alert = await until(wrapper, '.alert--error')
     expect(alert.text()).toContain('Over 3 hours.')
+    // The Confirm button was disabled while sending: focus goes to the message, not the page top.
+    await vi.waitFor(() => expect(document.activeElement).toBe(alert.element))
     expect(wrapper.find('#review-title').exists()).toBe(true)
     await button(wrapper, 'Confirm booking').trigger('click')
     await until(wrapper, '.alert--success')
