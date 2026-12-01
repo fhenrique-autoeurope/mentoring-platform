@@ -22,8 +22,8 @@ class StoreBookingRequest extends FormRequest
     {
         return [
             'idempotency_key' => ['required', 'string', 'max:255'],
-            'slot_ids' => ['required', 'array', 'min:1', 'distinct'],
-            'slot_ids.*' => ['required', 'integer', 'min:1'],
+            'slot_ids' => ['required', 'array', 'min:1'],
+            'slot_ids.*' => ['required', 'integer', 'min:1', 'distinct'],
         ];
     }
 
