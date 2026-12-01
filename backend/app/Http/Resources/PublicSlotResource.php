@@ -3,7 +3,6 @@
 namespace App\Http\Resources;
 
 use App\Models\AvailabilitySlot;
-use App\Services\BookingService;
 use Illuminate\Http\Request;
 
 /**
@@ -26,7 +25,7 @@ class PublicSlotResource extends SlotResource
 
         return parent::toArray($request) + [
             // `null` while the mentor has no hourly price.
-            'total_price_cents' => $hourly === null ? null : BookingService::totalPriceCents($hourly, $this->durationMinutes()),
+            'total_price_cents' => $hourly,
             'currency' => config('marketplace.currency'),
         ];
     }

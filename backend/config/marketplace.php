@@ -15,7 +15,7 @@ return [
     | can be published.
     */
     'slots' => [
-        'min_minutes' => (int) env('SLOT_MIN_MINUTES', 15),
+        'min_minutes' => (int) env('SLOT_MIN_MINUTES', 30),
         'max_minutes' => (int) env('SLOT_MAX_MINUTES', 12 * 60),
         'max_days_ahead' => (int) env('SLOT_MAX_DAYS_AHEAD', 365),
     ],

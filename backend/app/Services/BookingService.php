@@ -135,7 +135,7 @@ class BookingService
                     'ends_at' => $slot->ends_at,
                     'price_cents' => $price,
                     'hourly_price_cents' => $price,
-                    'total_price_cents' => self::totalPriceCents($price, $minutes),
+                    'total_price_cents' => $price,
                     'currency' => config('marketplace.currency'),
                     'idempotency_key' => $idempotencyKey,
                     'payload_hash' => $fingerprint,
