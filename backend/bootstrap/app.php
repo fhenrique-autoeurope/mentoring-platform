@@ -21,10 +21,12 @@ return Application::configure(basePath: dirname(__DIR__))
         // Trust the reverse proxy in front of the API (the Vite dev server, or
         // nginx in a deployment) so generated URLs, such as the pagination
         // links, use the public host the browser used instead of the internal
-        // service name. Set TRUSTED_PROXIES to the proxy addresses, or to an
-        // empty value to trust none, in production.
+        // service name. Default: trust no proxy, so a client cannot spoof
+        // X-Forwarded-For to dodge the per-IP throttles. Set TRUSTED_PROXIES to
+        // the proxy addresses/CIDRs (comma separated) in a deployment; see
+        // docs/deployment.md.
         $middleware->trustProxies(
-            at: env('TRUSTED_PROXIES', '*'),
+            at: array_values(array_filter(array_map('trim', explode(',', (string) env('TRUSTED_PROXIES', ''))))),
             headers: Request::HEADER_X_FORWARDED_FOR
                 | Request::HEADER_X_FORWARDED_HOST
                 | Request::HEADER_X_FORWARDED_PORT
