@@ -88,6 +88,6 @@ Base: `http://localhost:15173`  PASS 83, FAIL 1, BLOCKED 3
 | BKG-NOPRICE | booking | PASS | Booking a mentor with no hourly price -> 422 | status 422 |
 | BKG-07 | booking | PASS | Booked slot cannot be moved or deleted by its mentor -> 409 | PATCH 409 DELETE 409 |
 | BKG-STARTED | booking | PASS | Cancelling a session after it started -> 409 | cancel after start 409 |
-| UI-AGENDA | booking/ui | BLOCKED | Agenda calendar: slots shown in the mentor's zone across DST and midnight | not executable on current main |
-| UI-SEARCH | booking/ui | BLOCKED | Search + booking screens | not executable on current main |
-| UI-SESSIONS | booking/ui | BLOCKED | My sessions list and cancel | not executable on current main |
+| UI-AGENDA | booking/ui | BLOCKED | Agenda calendar: slots shown in the mentor's zone across DST and midnight | Browser/PR evidence: see docs/qa/results-cards-11-12-16.md (UI checks, not run by the API suite) |
+| UI-SEARCH | booking/ui | BLOCKED | Search + booking screens | Browser/PR evidence: see docs/qa/results-cards-11-12-16.md (UI checks, not run by the API suite) |
+| UI-SESSIONS | booking/ui | BLOCKED | My sessions list and cancel | Browser/PR evidence: see docs/qa/results-cards-11-12-16.md (UI checks, not run by the API suite) |
