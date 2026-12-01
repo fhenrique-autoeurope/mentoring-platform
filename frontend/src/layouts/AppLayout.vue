@@ -55,8 +55,14 @@ async function reopen() {
     return
   }
   reopening.value = true
+  // Mark the attempt: if it fails again the router error handler does a full page load.
+  navigationError.value = { ...navigationError.value, retrying: true }
   try {
     await router.push(target)
+  } catch {
+    // A failed attempt is already handled by the router error handler (the banner
+    // shows again, or the page does a full reload): nothing more to do here, and
+    // it must not escape as an unhandled promise rejection.
   } finally {
     reopening.value = false
   }

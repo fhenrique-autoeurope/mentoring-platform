@@ -198,6 +198,7 @@ describe('my sessions (mentee)', () => {
     await button(wrapper, 'Yes, cancel the session').trigger('click')
     const ok = await until(wrapper, '.alert--success')
     await vi.waitFor(() => expect(document.activeElement).toBe(ok.element))
+    expect(ok.attributes('role')).toBeUndefined() // focus announces it once; no live role on top
 
     wrapper.unmount()
     refuse = true
@@ -208,6 +209,7 @@ describe('my sessions (mentee)', () => {
     await button(wrapper, 'Yes, cancel the session').trigger('click')
     const bad = await until(wrapper, '.alert--error')
     await vi.waitFor(() => expect(document.activeElement).toBe(bad.element))
+    expect(bad.attributes('role')).toBeUndefined()
   })
 
   it('lets the user keep the session without calling the API', async () => {
@@ -371,6 +373,53 @@ describe('a page left open', () => {
     wrapper.unmount()
     wrapper = null
     expect(clear).toHaveBeenCalled()
+  })
+})
+
+describe('the cutoff passing on a page left open (focus)', () => {
+  afterEach(() => vi.useRealTimers())
+
+  const edge = { ...upcoming, id: 50, starts_at: '2026-12-02T13:00:00Z', ends_at: '2026-12-02T14:00:00Z' }
+  const setup = async () => {
+    vi.useRealTimers()
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: new Date(NOW) })
+    vi.stubGlobal('fetch', routeFetch({
+      'GET /api/user': () => json(200, { data: mentee }),
+      'GET /api/bookings': () => list([edge]),
+    }))
+    ;({ wrapper } = await mountAt('/sessions'))
+    await until(wrapper, 'li.session')
+    await button(wrapper, 'Cancel session').trigger('click')
+    await until(wrapper, '[role="group"]')
+  }
+
+  it('does not move focus unprompted when it was somewhere else; the message is announced instead', async () => {
+    await setup()
+    const elsewhere = document.createElement('button')
+    document.body.appendChild(elsewhere)
+    elsewhere.focus()
+    vi.setSystemTime(new Date('2026-12-01T14:00:00Z'))
+    vi.advanceTimersByTime(30_000)
+    await flushPromises()
+    expect(wrapper.find('[role="group"]').exists()).toBe(false)
+    expect(document.activeElement).toBe(elsewhere) // not stolen
+    const msg = wrapper.get('.alert--error')
+    expect(msg.text()).toContain('less than 24 hours')
+    expect(msg.attributes('role')).toBe('alert') // announced as a live message
+    elsewhere.remove()
+  })
+
+  it('moves focus to the message only when the focused panel disappears', async () => {
+    await setup()
+    const panel = wrapper.get('[role="group"]').element
+    panel.focus()
+    expect(document.activeElement).toBe(panel)
+    vi.setSystemTime(new Date('2026-12-01T14:00:00Z'))
+    vi.advanceTimersByTime(30_000)
+    await flushPromises()
+    const msg = wrapper.get('.alert--error')
+    await vi.waitFor(() => expect(document.activeElement).toBe(msg.element))
+    expect(msg.attributes('role')).toBeUndefined() // focused: read once
   })
 })
 

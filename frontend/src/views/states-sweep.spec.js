@@ -4,7 +4,7 @@ import { createMemoryHistory } from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.vue'
 import { createAppRouter } from '../router'
-import { navigationError } from '../router/navigationError'
+import { isChunkLoadError, navigationActions, navigationError } from '../router/navigationError'
 
 // Card 17 sweep: every core screen has a distinct loading, empty and
 // failed-load state, each with a next action. The per-screen specs cover the
@@ -111,6 +111,82 @@ describe('a page that cannot be opened', () => {
   })
 })
 
+describe('a page that fails to open again', () => {
+  const chunkError = () => new Error('Failed to fetch dynamically imported module: /assets/Page-abc.js')
+
+  async function mountWithBrokenRoute(makeComponent) {
+    vi.stubGlobal('fetch', routeFetch({ 'GET /api/user': () => json(200, { data: mentee }) }))
+    let router
+    ;({ wrapper, router } = await mountAt('/'))
+    router.addRoute({ path: '/stale', name: 'stale', component: makeComponent })
+    return router
+  }
+
+  it('does a full page load when the retry fails again (stale file names after a deploy)', async () => {
+    const hardNavigate = vi.spyOn(navigationActions, 'hardNavigate').mockImplementation(() => {})
+    const router = await mountWithBrokenRoute(() => Promise.reject(chunkError()))
+    await router.push('/stale').catch(() => {})
+    await flushPromises()
+    expect(hardNavigate).not.toHaveBeenCalled() // first failure: only the banner
+    expect(wrapper.get('.alert--error').text()).toContain('Check your connection')
+
+    await wrapper.get('.alert--error button').trigger('click') // the retry fails again
+    await vi.waitFor(() => expect(hardNavigate).toHaveBeenCalledTimes(1))
+    expect(hardNavigate).toHaveBeenCalledWith('/stale')
+  })
+
+  it('does not reload when the retry works', async () => {
+    const hardNavigate = vi.spyOn(navigationActions, 'hardNavigate').mockImplementation(() => {})
+    let healthy = false
+    const router = await mountWithBrokenRoute(() =>
+      healthy ? Promise.resolve({ template: '<h1>Back</h1>' }) : Promise.reject(chunkError()),
+    )
+    await router.push('/stale').catch(() => {})
+    await flushPromises()
+    healthy = true
+    await wrapper.get('.alert--error button').trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/stale'))
+    expect(hardNavigate).not.toHaveBeenCalled()
+  })
+
+  it('only mentions the connection for download failures; other errors get neutral wording', async () => {
+    const router = await mountWithBrokenRoute(() => Promise.reject(new TypeError("Cannot read properties of undefined (reading 'x')")))
+    await router.push('/stale').catch(() => {})
+    await flushPromises()
+    const text = wrapper.get('.alert--error').text()
+    expect(text).toContain('We could not open that page. Please try again.')
+    expect(text).not.toMatch(/connection/i)
+    expect(navigationError.value.chunk).toBe(false)
+  })
+
+  it('recognises the download errors of the common browsers', () => {
+    for (const message of [
+      'Failed to fetch dynamically imported module: https://x/a.js',
+      'error loading dynamically imported module',
+      'Importing a module script failed.',
+      'Loading chunk 12 failed.',
+      'Unable to preload CSS for /assets/a.css',
+    ]) {
+      expect(isChunkLoadError(new Error(message))).toBe(true)
+    }
+    expect(isChunkLoadError(Object.assign(new Error('x'), { name: 'ChunkLoadError' }))).toBe(true)
+    expect(isChunkLoadError(new Error('Navigation cancelled'))).toBe(false)
+    expect(isChunkLoadError(null)).toBe(false)
+  })
+
+  it('the default hard navigation assigns the location', () => {
+    const assign = vi.fn()
+    const original = window.location
+    Object.defineProperty(window, 'location', { configurable: true, value: { ...original, assign } })
+    try {
+      navigationActions.hardNavigate('/x')
+      expect(assign).toHaveBeenCalledWith('/x')
+    } finally {
+      Object.defineProperty(window, 'location', { configurable: true, value: original })
+    }
+  })
+})
+
 describe('agenda: another week is loading', () => {
   const slot = {
     id: 1,
@@ -180,7 +256,7 @@ describe('search: results are updating', () => {
     available_mentors_total: 1,
   })
 
-  it('says the results are updating (and marks the list busy) while a new search runs', async () => {
+  it('shows a loading label (and marks the list busy) while a new search runs', async () => {
     const second = gate()
     let calls = 0
     vi.stubGlobal(
@@ -201,12 +277,16 @@ describe('search: results are updating', () => {
 
     await router.push('/mentors?skill=vue')
     await vi.waitFor(() => expect(wrapper.get('.mentor-list').attributes('aria-busy')).toBe('true'))
-    expect(wrapper.text()).toContain('Updating results…')
+    // A visible loading label (spinner and text), and the cards keep full-contrast text.
+    expect(wrapper.get('.state--loading').text()).toContain('Updating results…')
+    expect(wrapper.get('.mentor-list').classes()).not.toContain('mentor-list--busy')
+    expect(wrapper.get('.mentor-list').attributes('style') ?? '').not.toMatch(/opacity/)
     expect(wrapper.text()).not.toContain('1 mentor found')
 
     second.open()
     await vi.waitFor(() => expect(wrapper.text()).toContain('Second result'))
     expect(wrapper.get('.mentor-list').attributes('aria-busy')).toBe('false')
+    expect(wrapper.find('.state--loading').exists()).toBe(false)
     expect(wrapper.text()).toContain('1 mentor found')
   })
 })
