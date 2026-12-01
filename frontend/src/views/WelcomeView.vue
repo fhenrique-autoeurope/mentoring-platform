@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import { api, unwrap } from '../api/client'
-import { hasUpcomingSlots } from '../api/slots'
+import { hasOpenFutureSlots } from '../api/slots'
 import ErrorState from '../components/ErrorState.vue'
 import LoadingState from '../components/LoadingState.vue'
 import { useAsync } from '../composables/useAsync'
@@ -17,7 +17,7 @@ const auth = useAuthStore()
 const { data: state, loading, error, run } = useAsync(async () => {
   const [profile, hasSlots] = await Promise.all([
     api.get('/api/profile').then(unwrap),
-    auth.isMentor ? hasUpcomingSlots() : Promise.resolve(false),
+    auth.isMentor ? hasOpenFutureSlots() : Promise.resolve(false),
   ])
   return { missing: profile?.missing_fields ?? [], hasSlots }
 })

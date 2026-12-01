@@ -14,6 +14,15 @@ function pad(n) {
   return String(n).padStart(2, '0')
 }
 
+/** True for a real calendar date ("2026-02-30" and "2026-13-01" are not). */
+function isRealDate(date) {
+  const match = DATE.exec(date ?? '')
+  if (!match) return false
+  const [, y, m, d] = match
+  const t = new Date(Date.UTC(+y, +m - 1, +d))
+  return t.getUTCFullYear() === +y && t.getUTCMonth() === +m - 1 && t.getUTCDate() === +d
+}
+
 /** Local calendar date of an instant in `timeZone`: "2026-12-08". */
 export function localDate(value, timeZone) {
   return toZonedInputValue(value, timeZone).slice(0, 10)
@@ -130,6 +139,7 @@ export function slotFormTimes(form, timeZone) {
 export function validateSlotForm(form, { timeZone, others = [], ignoreId = null, now = new Date(), formatRange }) {
   const errors = {}
   if (!DATE.test(form.date ?? '')) errors.date = 'Choose a date.'
+  else if (!isRealDate(form.date)) errors.date = 'That date does not exist. Choose a valid date.'
   if (!TIME.test(form.start ?? '')) errors.start = 'Enter a start time, e.g. 09:00.'
   if (!TIME.test(form.end ?? '')) errors.end = 'Enter an end time, e.g. 10:00.'
   if (Object.keys(errors).length) return { errors, payload: null }
