@@ -38,12 +38,16 @@ The per-IP rate limits (see below) key on `$request->ip()`. Laravel only reads
   Without it every user shares the proxy's IP and one throttle bucket, and
   generated links use the internal host/scheme.
 - **Never set `*` on a public deployment**: any client could then send its own
-  `X-Forwarded-For` and bypass the throttles. `PRIVATE_SUBNETS` (all private
-  ranges) is acceptable only when the API is reachable solely through your proxy.
+  `X-Forwarded-For` and bypass the throttles. The private ranges
+  (`10.0.0.0/8,172.16.0.0/12,192.168.0.0/16`) are acceptable only when the API
+  is reachable solely through your proxy. Always list the CIDRs: Laravel does
+  not understand the Symfony keyword `PRIVATE_SUBNETS`.
 - Trusted headers: `X-Forwarded-For`, `-Host`, `-Port`, `-Proto`. Host/proto/port
   make generated links (pagination) use the public host.
-- Local Docker: `docker-compose.yml` sets `TRUSTED_PROXIES=PRIVATE_SUBNETS` for
-  the backend so the Vite proxy (5173) keeps working.
+- Local Docker: `docker-compose.yml` sets
+  `TRUSTED_PROXIES=127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16` (the Docker
+  bridge ranges) for the backend so the Vite proxy (5173) keeps working. This is
+  a local-only value; the production default stays empty (trust none).
 - Make sure the backend port is not reachable directly from the internet,
   otherwise a client could still connect from a trusted-range address.
 
