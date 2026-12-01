@@ -115,7 +115,7 @@ function goToPage(target) {
     <ErrorState v-else-if="error" title="We could not search mentors" :error="error" @retry="run" />
 
     <template v-else-if="result">
-      <p class="muted" role="status">{{ resultText }}</p>
+      <p class="muted" role="status">{{ loading ? 'Updating results…' : resultText }}</p>
 
       <EmptyState
         v-if="!mentors.length"
@@ -129,7 +129,7 @@ function goToPage(target) {
         <button v-if="hasFilters" type="button" class="btn" @click="clearFilters">Clear filters</button>
       </EmptyState>
 
-      <ul v-else class="mentor-list" aria-label="Mentors">
+      <ul v-else class="mentor-list" :class="{ 'mentor-list--busy': loading }" :aria-busy="loading" aria-label="Mentors">
         <li v-for="mentor in mentors" :key="mentor.user_id" class="card mentor">
           <AvatarImage :src="mentor.avatar_url" :name="mentor.name" :size="64" />
           <div class="stack mentor__body">
@@ -181,6 +181,10 @@ function goToPage(target) {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.mentor-list--busy {
+  opacity: 0.55;
 }
 
 .mentor {
