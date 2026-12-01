@@ -65,10 +65,15 @@ class ProfileResource extends JsonResource
             'missing_fields' => $this->when($this->forOwner, fn () => $this->missingFields()),
             'upcoming_slots' => $this->when(
                 $this->withUpcomingSlots && $isMentor,
-                fn () => PublicSlotResource::collection(
-                    $user->availabilitySlots()->open()->upcoming()->orderBy('starts_at')->limit(self::UPCOMING_SLOTS)->get()
-                        ->each(fn (AvailabilitySlot $slot) => $slot->setRelation('mentor', $user->setRelation('profile', $this->resource)))
-                ),
+                function () use ($user) {
+                    // A copy: the user relation of the request must not be mutated here.
+                    $mentor = $user->withoutRelations()->setRelation('profile', $this->resource);
+
+                    return PublicSlotResource::collection(
+                        $user->availabilitySlots()->open()->upcoming()->orderBy('starts_at')->limit(self::UPCOMING_SLOTS)->get()
+                            ->each(fn (AvailabilitySlot $slot) => $slot->setRelation('mentor', $mentor))
+                    );
+                },
             ),
         ];
     }

@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Availability;
 
+use App\Http\Resources\ProfileResource;
+use App\Http\Resources\PublicSlotResource;
 use App\Models\AvailabilitySlot;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -74,6 +76,49 @@ class SlotTotalPriceTest extends TestCase
             ->assertJsonPath('data.0.slots.0.duration_minutes', $minutes)
             ->assertJsonPath('data.0.slots.0.total_price_cents', $total)
             ->assertJsonPath('data.0.slots.0.currency', 'EUR');
+    }
+
+    #[DataProvider('cases')]
+    public function test_public_profile_upcoming_slots_have_total_and_currency(int $minutes, int $hourly, int $total): void
+    {
+        $mentor = $this->mentorWithSlot($minutes, $hourly);
+
+        $this->getJson("/api/users/{$mentor->id}/profile")
+            ->assertOk()
+            ->assertJsonPath('data.upcoming_slots.0.total_price_cents', $total)
+            ->assertJsonPath('data.upcoming_slots.0.currency', 'EUR');
+    }
+
+    public function test_public_profile_upcoming_slot_total_is_null_without_a_price(): void
+    {
+        $mentor = $this->mentorWithSlot(60, null);
+
+        $this->getJson("/api/users/{$mentor->id}/profile")
+            ->assertOk()
+            ->assertJsonPath('data.upcoming_slots.0.total_price_cents', null);
+    }
+
+    public function test_public_slot_resource_loads_a_missing_mentor_relation(): void
+    {
+        $mentor = $this->mentorWithSlot(45, 3333);
+        $slot = AvailabilitySlot::query()->where('mentor_id', $mentor->id)->firstOrFail();
+
+        $data = (new PublicSlotResource($slot))->toArray(request());
+
+        $this->assertSame(2500, $data['total_price_cents']);
+    }
+
+    public function test_profile_resource_does_not_mutate_the_user_relations(): void
+    {
+        $mentor = $this->mentorWithSlot(60, 4500);
+        $user = User::query()->with('profile')->findOrFail($mentor->id);
+        $profile = $user->profile;
+        $profile->setRelation('user', $user);
+
+        (new ProfileResource($profile))->withUpcomingSlots()->toArray(request());
+
+        $this->assertTrue($user->profile->is($profile));
+        $this->assertFalse($user->relationLoaded('availabilitySlots'));
     }
 
     public function test_total_matches_what_the_booking_stores(): void

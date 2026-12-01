@@ -20,7 +20,9 @@ class PublicSlotResource extends SlotResource
      */
     public function toArray(Request $request): array
     {
-        $hourly = $this->mentor->profile?->hourly_price_cents;
+        // Callers preload mentor.profile; this keeps a missing relation from failing.
+        $this->resource->loadMissing('mentor.profile');
+        $hourly = $this->mentor?->profile?->hourly_price_cents;
 
         return parent::toArray($request) + [
             // `null` while the mentor has no hourly price.
