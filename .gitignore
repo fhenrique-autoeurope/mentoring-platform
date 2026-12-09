@@ -2,3 +2,6 @@
 # Local compose settings (HOST_UID/HOST_GID), see README
 .env
 coverage
+
+# Local task documentation (plan/task/review notes), never committed
+.mds/
